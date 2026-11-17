@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ufactory-dynamics"
+version = "0.1.0"
+description = "Real-robot bare-flange dynamics dataset collection, QA, and simulator-agnostic schema for UFACTORY arms"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "mujoco>=4.0",
+  "numpy>=1.26",
+  "pyyaml>=6.0",
+  "scipy>=1.11",
+  "xarm-python-sdk>=1.18",
+]
+
+[project.scripts]
+calib-sync = "ufactory_dynamics.cli:cli_calib_sync"
+rt-probe = "ufactory_dynamics.cli:cli_rt_probe"
+traj-preflight = "ufactory_dynamics.cli:cli_traj_preflight"
+collect-static = "ufactory_dynamics.cli:cli_collect_static"
+collect-sweep = "ufactory_dynamics.cli:cli_collect_sweep"
+collect-dynamic = "ufactory_dynamics.cli:cli_collect_dynamic"
+dataset-qa = "ufactory_dynamics.cli:cli_dataset_qa"
+
+[tool.setuptools.packages.find]
+include = ["ufactory_dynamics*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]

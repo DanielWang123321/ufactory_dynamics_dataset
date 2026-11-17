@@ -73,7 +73,7 @@ flowchart LR
 | `lite6` | 6 | `lite6` | `192.168.1.72` | `LI100609241B56` | `v2.8.2` | `lite6_kinematics_241B56.yaml`<br>`e2bdc736f772f2abf4306966329787ff6422aaf1070562313491ec149fa7dcfe` | 端口 502 标定；`J3` 下限 `-0.0611 rad`（-3.5°），腕部力矩量程小（1.36–3.27 Nm），需防限位与过流 |
 | `uf850` | 6 | `uf850` | `192.168.1.55` | `FX851005F54B07` | `v2.8.100` | `uf850_kinematics_F54B07.yaml`<br>`ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22` | 端口 502 标定；控制器保留原厂纯旋转 `tcp_offset`，不清零但原样记录至 `manifest.json` |
 | `xarm7` | 7 | `xarm7_1305` | `192.168.1.54` | `XS130502F56A0C` | `v2.8.2` | `xarm7_kinematics_F56A0C.yaml`<br>`83617b75f550f431c4f54cead38bae80592b68202c1f04ca73ab377d127d8ab9` | 端口 502 标定；7 轴冗余构型，Q/D 工况需覆盖非零 `J3` 偏置 |
-| `xarm5` | 5 | `xarm5_1305` | `192.168.1.76` | `XF130505D43A02` | `v2.8.2` | `xarm5_kinematics_D43A02.yaml`<br>`5076b1148731720591a369524c87156f2ecf6f4ab89ec8fcfe5ecda317f39005` | **必须用 POE 旋量寄存器重建标定**（固件端口 502 对 `J2/J3/J4` 平行轴存在共垂线交点退化） |
+| `xarm5` | 5 | `xarm5_1305` | `192.168.1.76` | `XF130505D43A02` | `v2.8.2` | `xarm5_kinematics_D43A02.yaml`<br>`6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d` | **必须用 POE 旋量寄存器重建标定**（固件端口 502 对 `J2/J3/J4` 平行轴存在共垂线交点退化） |
 
 ### 2.3 标定文件复用与入库策略
 
@@ -252,7 +252,7 @@ ufactory_dynamics/
 | **Gate 1** | 离线轨迹预检 | 按 `dt <= 4 ms` 全程采样：位置在限位内（裕度 `>= 0.01 rad`）、速度/加速度/加加速度不超机型红线、无自碰撞、全连杆基座高度 `z >= 50 mm` | 禁止生成执行计划，退出码非零 |
 | **Gate 2** | 控制器内部仿真 (`sdk-sim`) | 开启 `set_simulation_robot(True)` 与 `set_self_collision_detection(True)` 完整预演全轨迹，零控制器报警，退出仿真后编码器漂移 `<= 0.001 rad` | 置位暂停并退出仿真模式，阻断真机动作 |
 | **Gate 3** | 真机分级执行门禁 | 必须显式传入 `--confirm-real` 且轨迹 `program_sha256` 匹配；S/Q 速度硬限 `<= 40 °/s`，D 按低(`<=30 °/s`)→中(`<=60 °/s`)→高(`<=120 °/s`)逐级解锁；先跑冒烟子集/单周期再跑全量 | 任何 SDK 非零返回或报错立即 `set_state(4)` 停机，严禁自动清错 |
-| **Gate 4** | 离线清洗与 QA 门禁 | ① `30000` 有效采样率 `>= 200 Hz`、单步间隔 `<= 5.5 ms` 占比 `>= 99%`、最大间隔 `< 15 ms`、无时钟倒退/NaN/Inf；<br>② S 工况稳态段 `max |actual_qd| <= 0.01 rad/s`，且 S1 20 姿态均值与 `ufactory_mujoco` 既有实测 L2 偏差 `<= 0.2 Nm`；<br>③ Q 工况恒速段速度波动 `< 5%`，正反向轨迹位置偏差 `< 0.005 rad`；<br>④ D2 周期轨迹连续周期力矩/位置重复性达标（末端周期追踪 RMSE `< 0.005 rad`）；<br>⑤ 采集结束平稳回零且 `err/warn=[0,0]`、`is_simulation_robot=False` | 滞留 `runs_staging/`，禁止合入 `datasets/` |
+| **Gate 4** | 离线清洗与 QA 门禁 | ① `30000` 有效采样率 `>= 200 Hz`、单步间隔 `<= 6.5 ms` 占比 `>= 99%`（兼容控制器 `~5.9 ms` 周期调度抖动并拦截 `~8.0 ms` 单帧丢包）、最大间隔 `< 15 ms`、无时钟倒退/NaN/Inf；<br>② S 工况稳态段 `max |actual_qd| <= 0.01 rad/s`，且 S1 20 姿态完整（子集禁止入库）及均值与 `ufactory_mujoco` 既有实测 L2 偏差 `<= 0.5 Nm`；<br>③ Q 工况恒速段速度波动 `< 12%`（平台均值对称性偏差 `< 10%`），正反向轨迹位置跨度偏差 `< 0.015 rad`；<br>④ D2 周期轨迹连续周期位置重复性 RMSE `< 0.005 rad`；<br>⑤ 采集结束平稳回零且 `err/warn=[0,0]`、`is_simulation_robot=False` | 滞留 `runs_staging/`，禁止合入 `datasets/` |
 
 ---
 

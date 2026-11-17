@@ -1,0 +1,182 @@
+schema_version: 1
+robots:
+  xarm5:
+    dof: 5
+    variant_key: xarm5_1305
+    default_ip: 192.168.1.76
+    expected_sn: XF130505D43A02
+    calibration_file: calibrations/xarm5_kinematics_D43A02.yaml
+    calibration_sha256: 6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d
+    calibration_mode: poe
+    effort_limits_nm:
+    - 179.4445
+    - 179.4445
+    - 92.0
+    - 30.6
+    - 30.6
+    center_q_deg:
+    - 0.0
+    - -35.0
+    - -55.0
+    - 35.0
+    - 0.0
+    speed_tiers:
+      low:
+        max_vel_deg_s: 25.0
+        max_acc_rad_s2: 1.2
+      med:
+        max_vel_deg_s: 50.0
+        max_acc_rad_s2: 2.5
+      high:
+        max_vel_deg_s: 90.0
+        max_acc_rad_s2: 4.5
+    jerk_limit_rad_s3: 18.0
+    min_self_distance_m: 0.005
+    min_floor_distance_m: 0.05
+    min_link_z_m: 0.05
+  xarm6:
+    dof: 6
+    variant_key: xarm6_1305
+    default_ip: 192.168.1.65
+    expected_sn: XI130504F56A14
+    calibration_file: calibrations/xarm6_kinematics_F56A14.yaml
+    calibration_sha256: a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a
+    calibration_mode: port502
+    effort_limits_nm:
+    - 179.4445
+    - 179.4445
+    - 92.0
+    - 81.558
+    - 30.6
+    - 30.6
+    center_q_deg:
+    - 0.0
+    - -35.0
+    - -55.0
+    - 0.0
+    - 40.0
+    - 0.0
+    speed_tiers:
+      low:
+        max_vel_deg_s: 25.0
+        max_acc_rad_s2: 1.2
+      med:
+        max_vel_deg_s: 50.0
+        max_acc_rad_s2: 2.5
+      high:
+        max_vel_deg_s: 90.0
+        max_acc_rad_s2: 4.5
+    jerk_limit_rad_s3: 18.0
+    min_self_distance_m: 0.005
+    min_floor_distance_m: 0.05
+    min_link_z_m: 0.05
+  xarm7:
+    dof: 7
+    variant_key: xarm7_1305
+    default_ip: 192.168.1.54
+    expected_sn: XS130502F56A0C
+    calibration_file: calibrations/xarm7_kinematics_F56A0C.yaml
+    calibration_sha256: 83617b75f550f431c4f54cead38bae80592b68202c1f04ca73ab377d127d8ab9
+    calibration_mode: port502
+    effort_limits_nm:
+    - 179.4445
+    - 179.4445
+    - 92.0
+    - 92.0
+    - 81.558
+    - 30.6
+    - 30.6
+    center_q_deg:
+    - 0.0
+    - -35.0
+    - 0.0
+    - 55.0
+    - 0.0
+    - 40.0
+    - 0.0
+    speed_tiers:
+      low:
+        max_vel_deg_s: 25.0
+        max_acc_rad_s2: 1.2
+      med:
+        max_vel_deg_s: 50.0
+        max_acc_rad_s2: 2.5
+      high:
+        max_vel_deg_s: 90.0
+        max_acc_rad_s2: 4.5
+    jerk_limit_rad_s3: 18.0
+    min_self_distance_m: 0.005
+    min_floor_distance_m: 0.05
+    min_link_z_m: 0.05
+  lite6:
+    dof: 6
+    variant_key: lite6
+    default_ip: 192.168.1.72
+    expected_sn: LI100609241B56
+    calibration_file: calibrations/lite6_kinematics_241B56.yaml
+    calibration_sha256: e2bdc736f772f2abf4306966329787ff6422aaf1070562313491ec149fa7dcfe
+    calibration_mode: port502
+    effort_limits_nm:
+    - 81.6
+    - 81.6
+    - 30.6
+    - 1.3645
+    - 3.2748
+    - 1.3645
+    center_q_deg:
+    - 0.0
+    - -25.0
+    - 55.0
+    - 0.0
+    - 35.0
+    - 0.0
+    speed_tiers:
+      low:
+        max_vel_deg_s: 25.0
+        max_acc_rad_s2: 1.2
+      med:
+        max_vel_deg_s: 50.0
+        max_acc_rad_s2: 2.5
+      high:
+        max_vel_deg_s: 90.0
+        max_acc_rad_s2: 4.5
+    jerk_limit_rad_s3: 18.0
+    min_self_distance_m: 0.002
+    min_floor_distance_m: 0.05
+    min_link_z_m: 0.05
+  uf850:
+    dof: 6
+    variant_key: uf850
+    default_ip: 192.168.1.55
+    expected_sn: FX851005F54B07
+    calibration_file: calibrations/uf850_kinematics_F54B07.yaml
+    calibration_sha256: ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22
+    calibration_mode: port502
+    effort_limits_nm:
+    - 382.5
+    - 382.5
+    - 243.525
+    - 117.3
+    - 38.25
+    - 38.25
+    center_q_deg:
+    - 0.0
+    - 25.0
+    - -55.0
+    - 0.0
+    - -35.0
+    - 0.0
+    speed_tiers:
+      low:
+        max_vel_deg_s: 25.0
+        max_acc_rad_s2: 1.2
+      med:
+        max_vel_deg_s: 50.0
+        max_acc_rad_s2: 2.5
+      high:
+        max_vel_deg_s: 75.0
+        max_acc_rad_s2: 3.5
+    jerk_limit_rad_s3: 18.0
+    min_self_distance_m: 0.005
+    min_floor_distance_m: 0.05
+    min_link_z_m: 0.05

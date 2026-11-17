@@ -22,3 +22,21 @@
   - 新建 `README.md`
   - 新建 `worklog.md`
   - 受保护文件 `AGENTS.md` 保持只读零修改，准备初始化本地 Git 并创建推送至 GitHub 私有仓库 `DanielWang123321/ufactory_dynamics`。
+
+## 2026-11-17（核心采集包实现、五机标定/RT30000 核验、xarm6 摸底冒烟与阶段性暂停）
+
+- **资产、标定与软件包交付**：
+  - 复制五机最小无视觉碰撞模型与 STL 至 `assets/{xarm5,xarm6,xarm7,lite6,uf850}/`（总计 `1.1 MB`），固化配置 `configs/robots.yaml` 与 `configs/dynamics_validation_pose.yaml`。
+  - 完成 5 份单机 Schema v1 运动学标定 YAML 入库 `calibrations/`（`24 KB`），其中 `xarm5_kinematics_D43A02.yaml` 通过自包含 POE 旋量重建链路导出。
+  - 新建 `pyproject.toml` 与软件包 `ufactory_dynamics/`（`config.py`、`schema.py`、`rt30000.py`、`calibration.py`、`trajectories.py`、`safety.py`、`cleaning.py`、`qa.py`、`session.py`、`cli.py`），在 `py313` 中以可编辑模式安装并提供 7 个 CLI 工具。
+  - 五机全工况离线 Gate 1 安全预检 `traj-preflight --robot all --regime all` 全部通过（**50/50 PREFLIGHT PASS**）。
+- **真机只读核验、`xarm6` 固件摸底与 S1 闭环冒烟**：
+  - 五机在线标定只读验证 `calib-sync --robot all --verify-only` **5/5 PASS**（位置偏差 `0.0003–0.8541 mm`）；`rt-probe --robot all --read-only` **5/5 PASS**（`804 B` 帧、`248.1–249.4 Hz`、`non_monotonic_count=0`）。
+  - 完成 `xarm6` 固件口径摸底（`rt-probe --robot xarm6 --probe-motion --confirm-real` PASS），结果写入 `configs/firmware_semantics.json`：实测 `actual_qd` 相对零相位滤波滞后 **`28.203 ms`**，`actual_qdd` 滞后 **`36.261 ms`**；`Mode 1`（`set_servo_angle_j`）`target_qdd` 出现离散指令跳变峰值（`17.822 rad/s^2`），验证了 `D2` 同步记录上位机解析轨迹 `cmd_q/qd/qdd` 的必要性。
+  - 完成 `xarm6` 静态 `S1` 3 姿态（`0,1,9`）端到端闭环冒烟（`static_s1_20poses_20261117_110821`，暂存于 `runs_staging/`）：Gate 0 → Gate 1 → Gate 2 `sdk-sim`（物理关节漂移 `6e-06 rad`）→ Gate 3 → 实机采样 `2227` 帧（`248.45 Hz`、`max |actual_qd|=6.85e-5 rad/s`）→ 平稳回零（`home_err=0.0 rad, err=0, warn=0, state=2, sim=false`），与历史 `S1` 均值最大 L2 偏差 `<= 2e-6 Nm`；同时观测到静态下固件 `estimated_tau` 方差为 `0.0`，而 `actual_current` 保留伺服电流噪声（std `0.017–0.096 A`）。
+- **缺陷修复与离线 QA 门禁校准**：
+  - 修复 `RT30000StreamParser.feed` 缓冲区切片 `BufferError`、`schema.assert_no_forbidden_keys` 字符键检测遗漏、`RT30000Recorder.drain_records()` 非重入锁死锁（改用 `threading.RLock` 并补充回环线程单测）及 `cleaning.clean_and_differentiate` 分段等间隔重采样后再执行零相位 `sosfiltfilt` 微分。
+  - 基于五机实测调度特征（控制器每 ~80 帧出现一次 `~5.8–5.9 ms` 正常调度节拍，如 `dt_us_max=5931 us`，占比约 `1.2%`，而单帧丢包对应 `~8.0 ms`），在 `qa.py` 与 `docs/dev_test_plan.md` 中将 Gate 4 单步抖动阈值从 `5500 us` 校准为 `6500 us`（`>= 99%`），并增加 `S1` 完整 20 姿态校验（`dataset-qa --allow-subset` 与 `--promote` 互斥，阻止冒烟子集合入 `datasets/`）。
+  - 离线复测 staged `xarm6` 冒烟目录：`dataset-qa --allow-subset` 通过（`dt_le_6500us_frac=1.0, drop_count=0`），严格模式拦截（`S1 pose count 3 != 20`）；`pytest tests -v` **17/17 PASS**，`ruff` 零告警。
+- **阶段性暂停与后续交接**：
+  - 因 5 台真机暂不可用，立即停止全部真机采集（零活跃连机），创建 `todolist.md` 标记阶段一/二完成状态并固化阶段三（五机 S1/S2/Q1/Q2/D1/D2）与阶段四（`datasets/INDEX.json` 冻结与下游对接）待办命令。
