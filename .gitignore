@@ -1,0 +1,27 @@
+# Python 编译与构建产物
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# 测试、覆盖率与静态检查缓存
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# 编辑器与系统临时文件
+.DS_Store
+*.swp
+*.swo
+tmp/
+*.tmp
+
+# 未通过 QA 门禁的采集暂存区（通过 QA 后才移入 datasets/ 入库）
+runs_staging/
+
+# 说明：calibrations/ 与通过 QA 的正式 datasets/ 均受 Git 版本控制。
