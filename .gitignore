@@ -25,3 +25,6 @@ tmp/
 runs_staging/
 
 # 说明：calibrations/ 与通过 QA 的正式 datasets/ 均受 Git 版本控制。
+# 项目文件
+AGENTS.md
+worklog.md

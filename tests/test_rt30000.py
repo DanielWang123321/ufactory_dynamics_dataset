@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from xarm.x3.report import ReportDataStructure
 
-from ufactory_dynamics.rt30000 import (
+from ufactory_dynamics_dataset.rt30000 import (
     RT30000_PACKET_BYTES,
     RT30000Recorder,
     RT30000StreamParser,

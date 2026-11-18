@@ -7,10 +7,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ufactory_dynamics.cleaning import clean_and_differentiate
-from ufactory_dynamics.config import load_robot_config
-from ufactory_dynamics.qa import evaluate_dataset_qa
-from ufactory_dynamics.schema import (
+from ufactory_dynamics_dataset.cleaning import clean_and_differentiate
+from ufactory_dynamics_dataset.config import load_robot_config
+from ufactory_dynamics_dataset.qa import evaluate_dataset_qa
+from ufactory_dynamics_dataset.schema import (
     SCHEMA_VERSION,
     DatasetManifest,
     SchemaError,

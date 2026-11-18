@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from ufactory_dynamics.calibration import ArmKinematicEnv, load_kinematics_calibration
-from ufactory_dynamics.config import ROBOT_NAMES, load_robot_config
-from ufactory_dynamics.safety import run_gate1_preflight
-from ufactory_dynamics.trajectories import (
+from ufactory_dynamics_dataset.calibration import ArmKinematicEnv, load_kinematics_calibration
+from ufactory_dynamics_dataset.config import ROBOT_NAMES, load_robot_config
+from ufactory_dynamics_dataset.safety import run_gate1_preflight
+from ufactory_dynamics_dataset.trajectories import (
     FOURIER_PERIOD_S,
     MAX_STATIC_SWEEP_SPEED_RAD_S,
     build_d1_plan,

@@ -6,7 +6,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from ufactory_dynamics.calibration import (
+from ufactory_dynamics_dataset.calibration import (
     ArmKinematicEnv,
     CalibrationError,
     decode_kinematics_payload,
@@ -14,7 +14,7 @@ from ufactory_dynamics.calibration import (
     load_kinematics_calibration,
     matrix_to_rpy,
 )
-from ufactory_dynamics.config import ROBOT_NAMES, load_robot_config
+from ufactory_dynamics_dataset.config import ROBOT_NAMES, load_robot_config
 
 
 def test_all_five_calibrations_and_preflight_models_valid() -> None:

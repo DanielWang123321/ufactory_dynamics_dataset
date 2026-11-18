@@ -8,9 +8,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from ufactory_dynamics.calibration import load_kinematics_calibration
-from ufactory_dynamics.config import load_robot_config
-from ufactory_dynamics.safety import (
+from ufactory_dynamics_dataset.calibration import load_kinematics_calibration
+from ufactory_dynamics_dataset.config import load_robot_config
+from ufactory_dynamics_dataset.safety import (
     MotionApproval,
     SafetyGateError,
     authorize_real_motion,
@@ -18,7 +18,7 @@ from ufactory_dynamics.safety import (
     run_gate1_preflight,
     run_gate2_sdk_sim,
 )
-from ufactory_dynamics.trajectories import StaticPosePlan, build_d1_plan, build_s1_plan
+from ufactory_dynamics_dataset.trajectories import StaticPosePlan, build_d1_plan, build_s1_plan
 
 
 class FakeXArmAPI:
