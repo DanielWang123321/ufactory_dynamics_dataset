@@ -19,6 +19,7 @@ from .calibration import (
 from .cleaning import clean_and_differentiate
 from .config import (
     CONFIGS_ROOT,
+    DATASETS_ROOT,
     ROBOT_NAMES,
     RobotConfig,
     clear_config_cache,
@@ -27,7 +28,7 @@ from .config import (
 from .qa import evaluate_dataset_qa, promote_staging_to_datasets
 from .rt30000 import probe_rt30000
 from .safety import assert_controller_healthy, run_gate0_check, run_gate1_preflight
-from .schema import DatasetManifest, load_dataset, save_dataset
+from .schema import DatasetManifest, build_datasets_index, load_dataset, save_dataset
 from .session import _connect_arm, run_acquisition_pipeline, run_firmware_semantics_probe
 from .trajectories import (
     build_d1_plan,
@@ -344,9 +345,19 @@ def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
     return 0 if passed else 1
 
 
+def cli_dataset_index(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="dataset-index")
+    parser.add_argument("--datasets-root", type=Path, default=DATASETS_ROOT)
+    args = parser.parse_args(argv)
+    index = build_datasets_index(args.datasets_root)
+    print(json.dumps({"total_runs": index["total_runs"], "robots": index["robots"]}, indent=2))
+    return 0
+
+
 if __name__ == "__main__":
     print(
-        "Use dedicated subcommands: calib-sync, rt-probe, traj-preflight, collect-*, dataset-qa",
+        "Use dedicated subcommands: calib-sync, rt-probe, traj-preflight, "
+        "collect-*, dataset-qa, dataset-index",
         file=sys.stderr,
     )
     raise SystemExit(2)

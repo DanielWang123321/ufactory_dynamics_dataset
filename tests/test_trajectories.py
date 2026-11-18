@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ufactory_dynamics.calibration import load_kinematics_calibration
+from ufactory_dynamics.calibration import ArmKinematicEnv, load_kinematics_calibration
 from ufactory_dynamics.config import ROBOT_NAMES, load_robot_config
 from ufactory_dynamics.safety import run_gate1_preflight
 from ufactory_dynamics.trajectories import (
@@ -82,3 +82,22 @@ def test_q1_q2_s2_and_gate1_preflight_pass_xarm6_and_lite6() -> None:
             assert rep["min_link_z_m"] >= cfg.min_link_z_m
         q1 = build_q1_plan(cfg, calib)
         assert all(p.speed_rad_s <= MAX_STATIC_SWEEP_SPEED_RAD_S + 1e-9 for p in q1.pairs)
+
+
+def test_lite6_tcp_speed_envelope_and_tier_monotonicity() -> None:
+    cfg = load_robot_config("lite6")
+    calib = load_kinematics_calibration(cfg.calibration_file)
+    env = ArmKinematicEnv(cfg, calib)
+
+    d1_high = build_d1_plan(cfg, calib, speed_tier="high")
+    _, q1, qd1, _, _ = d1_high.sample_stream()
+    assert env.max_tcp_speed(q1, qd1) <= cfg.max_tcp_speed_m_s + 0.01
+
+    d2_peaks = []
+    for tier in ("low", "med", "high"):
+        plan = build_d2_plan(cfg, calib, speed_tier=tier)
+        _, q, qd, _, _ = plan.sample_stream()
+        v = env.max_tcp_speed(q, qd)
+        assert v <= cfg.max_tcp_speed_m_s + 0.01
+        d2_peaks.append(v)
+    assert d2_peaks[0] < d2_peaks[1] < d2_peaks[2]

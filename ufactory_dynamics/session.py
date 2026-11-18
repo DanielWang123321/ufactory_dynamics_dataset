@@ -63,6 +63,15 @@ def _connect_arm(ip: str) -> Any:
     return arm
 
 
+def _rearm_if_clean_stop(arm: Any, *, confirm_real: bool) -> None:
+    """Re-arm controller from fault-free software STOP (err=0, warn=0, state=4) before Gate 0."""
+    if not confirm_real:
+        return
+    err0, warn0, st0 = read_err_warn_state(arm)
+    if err0 == 0 and warn0 == 0 and st0 == 4 and not bool(getattr(arm, "is_simulation_robot", False)):
+        switch_controller_mode(arm, 0)
+
+
 def _read_temperatures(arm: Any, dof: int) -> list[float]:
     temps = getattr(arm, "temperatures", None)
     if temps is None:
@@ -206,6 +215,7 @@ def run_acquisition_pipeline(
 
     arm = _connect_arm(target_ip)
     try:
+        _rearm_if_clean_stop(arm, confirm_real=confirm_real)
         snap = run_gate0_check(arm, cfg, calib)
         pre = run_gate1_preflight(cfg, calib, plan, q_initial=snap.q_initial)
         sim_rep = run_gate2_sdk_sim(arm, cfg, calib, plan, preflight_report=pre)
@@ -329,8 +339,8 @@ def run_acquisition_pipeline(
                     while time.perf_counter() < t_target:
                         pass
 
-                time.sleep(0.15)
                 rec.set_segment(None)
+                time.sleep(0.15)
                 switch_controller_mode(arm, 0)
                 speed_tier = plan.speed_tier
                 write_npz = True
@@ -423,6 +433,7 @@ def run_firmware_semantics_probe(
 
     arm = _connect_arm(target_ip)
     try:
+        _rearm_if_clean_stop(arm, confirm_real=confirm_real)
         snap = run_gate0_check(arm, cfg, calib)
         pre = run_gate1_preflight(cfg, calib, plan_m1, q_initial=snap.q_initial)
         sim_rep = run_gate2_sdk_sim(arm, cfg, calib, plan_m1, preflight_report=pre)

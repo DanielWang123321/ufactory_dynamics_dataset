@@ -15,6 +15,7 @@ from ufactory_dynamics.schema import (
     DatasetManifest,
     SchemaError,
     build_columns_dict,
+    build_datasets_index,
     load_dataset,
     save_dataset,
 )
@@ -228,3 +229,122 @@ def test_qa_tolerates_periodic_5900us_scheduler_tick_and_blocks_s1_subset_promot
     assert stats_drop["dt_le_6500us_frac"] < 0.99
     assert stats_drop["drop_count"] > 0
     assert any("frac_dt_le_6500us" in msg for msg in summary_drop.regime_metrics["failures"])
+
+
+def test_build_datasets_index_validates_and_hashes_runs(tmp_path: Path) -> None:
+    import json
+
+    cfg = load_robot_config("xarm6")
+    raw = _synth_sinusoid_arrays(dof=cfg.dof)
+    raw["actual_q"][1000:] = raw["actual_q"][:1000]
+    raw["target_q"][1000:] = raw["target_q"][:1000]
+    raw["run_id"] = "low_20261118_100000"
+    cleaned = clean_and_differentiate(raw)
+    passed, summary, stats = evaluate_dataset_qa(cfg, "dynamic_d2_fourier", cleaned)
+    assert passed
+
+    cols = build_columns_dict(
+        dof=cfg.dof,
+        timestamp_us=cleaned["timestamp_us"],
+        host_mono_ns=cleaned["host_mono_ns"],
+        segment_id=cleaned["segment_id"],
+        state=cleaned["state"],
+        mode=cleaned["mode"],
+        cmd_num=cleaned["cmd_num"],
+        target_q=cleaned["target_q"],
+        target_qd=cleaned["target_qd"],
+        target_qdd=cleaned["target_qdd"],
+        actual_q=cleaned["actual_q"],
+        actual_qd=cleaned["actual_qd"],
+        actual_qdd=cleaned["actual_qdd"],
+        actual_current=cleaned["actual_current"],
+        estimated_tau=cleaned["estimated_tau"],
+        qd_filt=cleaned["qd_filt"],
+        qdd_filt=cleaned["qdd_filt"],
+    )
+    manifest_pass = DatasetManifest(
+        schema_version=SCHEMA_VERSION,
+        robot_key=cfg.variant_key,
+        robot_name=cfg.name,
+        dof=cfg.dof,
+        serial_number=cfg.expected_sn,
+        firmware="v2.8.0",
+        sdk_version="1.18.4",
+        calibration_path="calibrations/xarm6_kinematics_F56A14.yaml",
+        calibration_sha256=cfg.calibration_sha256,
+        controller_config={"tcp_load": [0.0, [0.0, 0.0, 0.0]]},
+        thermal_snapshot={"temp_start_c": [30.0] * 6, "temp_end_c": [31.0] * 6},
+        regime="dynamic_d2_fourier",
+        run_id="low_20261118_100000",
+        speed_tier="low",
+        recipe_path="configs/robots.yaml",
+        program_sha256="abc",
+        sampling_stats=stats,
+        firmware_notes={"probed": False},
+        qa_status="PASS",
+        qa_checks=summary.qa_checks,
+    )
+    ds_root = tmp_path / "datasets"
+    run_ok = ds_root / "xarm6_XI130504F56A14" / "dynamic_d2_fourier" / "low_20261118_100000"
+    save_dataset(run_ok, manifest_pass, summary, cols, write_npz=True)
+
+    index = build_datasets_index(ds_root)
+    assert index["total_runs"] == 1
+    assert index["robots"]["xarm6"]["run_count"] == 1
+    assert "raw_timeseries.npz" in index["runs"][0]["files"]
+    assert len(index["runs"][0]["files"]["raw_timeseries.npz"]["sha256"]) == 64
+    assert (ds_root / "INDEX.json").is_file()
+    disk_idx = json.loads((ds_root / "INDEX.json").read_text(encoding="utf-8"))
+    assert disk_idx["total_runs"] == 1
+
+    # Putting a QA-FAIL run inside datasets_root must fail closed
+    manifest_fail = DatasetManifest.from_dict({**manifest_pass.to_dict(), "qa_status": "FAIL"})
+    run_bad = ds_root / "xarm6_XI130504F56A14" / "dynamic_d2_fourier" / "bad_run"
+    save_dataset(run_bad, manifest_fail, summary, cols, write_npz=False)
+    with pytest.raises(SchemaError, match="did not pass QA"):
+        build_datasets_index(ds_root)
+
+
+def test_dynamic_qa_lag_compensated_tracking_and_trimmed_cycle_tail(tmp_path: Path) -> None:
+    cfg = load_robot_config("xarm6")
+    # 90 deg/s (~1.63 rad/s) trajectory with 20-frame (~80 ms) pure servo lag and 38-frame cycle_2 tail
+    dt_us = 4000
+    n_cyc = 500
+    n_tot = 3 * n_cyc + 38
+    ts = np.arange(n_tot, dtype=np.int64) * dt_us + 1_000_000
+    t_s = (ts - ts[0]) * 1e-6
+    omega = 2.0 * np.pi / 2.0  # period 2.0 s (= 500 frames), zero vel at cycle boundaries
+    q_ref = (0.52 * (1.0 - np.cos(omega * t_s)))[:, None] * np.ones((1, cfg.dof))
+    lag = 20
+    q_act = np.vstack([np.repeat(q_ref[:1], lag, axis=0), q_ref[:-lag]])
+    segs = np.asarray(["cycle_0"] * n_cyc + ["cycle_1"] * n_cyc + ["cycle_2"] * (n_cyc + 38), dtype=str)
+    zeros = np.zeros_like(q_act)
+    raw = {
+        "timestamp_us": ts,
+        "host_mono_ns": ts * 1000,
+        "segment_id": segs,
+        "state": np.ones(n_tot, dtype=np.int64),
+        "mode": np.ones(n_tot, dtype=np.int64),
+        "cmd_num": np.zeros(n_tot, dtype=np.int64),
+        "target_q": q_ref,
+        "target_qd": zeros,
+        "target_qdd": zeros,
+        "cmd_q": q_ref,
+        "actual_q": q_act,
+        "actual_qd": zeros,
+        "actual_qdd": zeros,
+        "actual_current": zeros,
+        "estimated_tau": zeros,
+        "run_id": "high_lag_test",
+    }
+    cleaned = clean_and_differentiate(raw)
+    passed, summary, _ = evaluate_dataset_qa(
+        cfg, "dynamic_d2_fourier", cleaned, historical_reports_root=tmp_path
+    )
+    assert passed
+    assert summary.qa_checks["controller_target_tracking_ok"]
+    assert summary.qa_checks["host_cmd_tracking_ok"]
+    assert summary.regime_metrics["max_target_tracking_err_rad"] > 0.12
+    assert summary.regime_metrics["lag_comp_target_tracking_err_rad"] < 0.01
+    assert summary.regime_metrics["estimated_target_servo_lag_frames"] == lag
+    assert summary.qa_checks["fourier_cycle_repeatability_lt_0.005rad"]

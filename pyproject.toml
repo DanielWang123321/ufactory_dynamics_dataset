@@ -24,6 +24,7 @@ collect-static = "ufactory_dynamics.cli:cli_collect_static"
 collect-sweep = "ufactory_dynamics.cli:cli_collect_sweep"
 collect-dynamic = "ufactory_dynamics.cli:cli_collect_dynamic"
 dataset-qa = "ufactory_dynamics.cli:cli_dataset_qa"
+dataset-index = "ufactory_dynamics.cli:cli_dataset_index"
 
 [tool.setuptools.packages.find]
 include = ["ufactory_dynamics*"]

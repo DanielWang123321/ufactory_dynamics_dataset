@@ -307,6 +307,22 @@ class ArmKinematicEnv:
             "ee_z_m": site_z,
         }
 
+    def max_tcp_speed(self, q_traj: np.ndarray, qd_traj: np.ndarray) -> float:
+        """Compute peak Cartesian linear speed (m/s) of ``attachment_site`` along a trajectory."""
+        q_arr = np.atleast_2d(np.asarray(q_traj, dtype=np.float64))
+        qd_arr = np.atleast_2d(np.asarray(qd_traj, dtype=np.float64))
+        jacp = np.zeros((3, self.model.nv), dtype=np.float64)
+        v_max = 0.0
+        for qi, qdi in zip(q_arr, qd_arr):
+            self.data.qpos[: self.dof] = qi[: self.dof]
+            mujoco.mj_kinematics(self.model, self.data)
+            mujoco.mj_comPos(self.model, self.data)
+            mujoco.mj_jacSite(self.model, self.data, jacp, None, self.site_id)
+            v = float(np.linalg.norm(jacp[:, : self.dof] @ qdi[: self.dof]))
+            if v > v_max:
+                v_max = v
+        return v_max
+
 
 def get_robot_sn(arm: Any) -> str:
     """Read and validate the controller serial number."""

@@ -261,6 +261,11 @@ def run_gate1_preflight(
             raise SafetyGateError(f"Gate 1 acc {max_acc_obs:.3f} > tier {tier.max_acc_rad_s2:.3f}")
         if max_jerk_obs > cfg.jerk_limit_rad_s3 + 1.0:
             raise SafetyGateError(f"Gate 1 jerk {max_jerk_obs:.3f} > limit {cfg.jerk_limit_rad_s3:.3f}")
+        max_tcp_obs = env.max_tcp_speed(q_dyn, qd_dyn)
+        if max_tcp_obs > cfg.max_tcp_speed_m_s + 0.02:
+            raise SafetyGateError(
+                f"Gate 1 TCP speed {max_tcp_obs:.3f} m/s > limit {cfg.max_tcp_speed_m_s:.3f} m/s"
+            )
         chunks.append(q_dyn)
         chunks.append(_sample_linear_segment(plan.q_end, home, MAX_STATIC_SWEEP_SPEED_RAD_S, dt_s))
         max_vel_limit = tier.max_vel_rad_s
@@ -305,15 +310,22 @@ def _wait_for_simulation_flag(arm: Any, target: bool, timeout_s: float = 4.0) ->
 
 def switch_controller_mode(arm: Any, mode: int, *, timeout_s: float = 3.0) -> None:
     """Switch controller mode and enable motion state, failing closed on error."""
-    for label, op in (
-        ("motion_enable", lambda: arm.motion_enable(enable=True)),
-        (f"set_mode({mode})", lambda: arm.set_mode(mode)),
-        ("set_state(0)", lambda: arm.set_state(0)),
+    err0, warn0, st0 = read_err_warn_state(arm)
+    if err0 != 0 or warn0 != 0:
+        emergency_stop(arm)
+        raise SafetyGateError(
+            f"refusing mode switch with active fault (err={err0}, warn={warn0}, state={st0})"
+        )
+    for label, op, wait_s in (
+        ("motion_enable", lambda: arm.motion_enable(enable=True), 0.10),
+        (f"set_mode({mode})", lambda: arm.set_mode(mode), 0.15),
+        ("set_state(0)", lambda: arm.set_state(0), 0.25),
     ):
         code = int(op())
         if code != 0:
             emergency_stop(arm)
             raise SafetyGateError(f"{label} failed with SDK code={code}")
+        time.sleep(wait_s)
     _wait_mode_state(arm, mode=mode, timeout_s=timeout_s)
 
 
@@ -338,14 +350,25 @@ def prime_servo_angle_j(
 
 def _wait_mode_state(arm: Any, *, mode: int, timeout_s: float = 3.0) -> None:
     deadline = time.monotonic() + timeout_s
+    retried_state0 = False
     while time.monotonic() < deadline:
         err, warn, st = read_err_warn_state(arm)
-        if err != 0 or warn != 0 or st == REPORT_STATE_STOPPING:
+        if err != 0 or warn != 0:
             emergency_stop(arm)
             raise SafetyGateError(
                 f"controller fault while entering mode={mode} (err={err}, warn={warn}, state={st})"
             )
-        if int(getattr(arm, "mode", -1)) == mode and st in (REPORT_STATE_IN_MOTION, REPORT_STATE_SLEEPING):
+        if st == REPORT_STATE_STOPPING:
+            if not retried_state0:
+                retried_state0 = True
+                arm.set_state(0)
+                time.sleep(0.15)
+                continue
+            emergency_stop(arm)
+            raise SafetyGateError(
+                f"controller remained in STOP while entering mode={mode} (err={err}, warn={warn}, state={st})"
+            )
+        if int(getattr(arm, "mode", -1)) == mode and st in HEALTHY_STATES:
             return
         time.sleep(0.05)
     raise SafetyGateError(f"timeout waiting for mode={mode}")
@@ -372,15 +395,15 @@ def run_gate2_sdk_sim(
 
     sim_active = False
     try:
-        _check_code("motion_enable", arm.motion_enable(enable=True))
-        _check_code("set_mode(0)", arm.set_mode(0))
-        _check_code("set_state(0)", arm.set_state(0))
+        switch_controller_mode(arm, 0)
         _check_code("set_simulation_robot(True)", arm.set_simulation_robot(True))
         sim_active = True
         _wait_for_simulation_flag(arm, True)
         _check_code("set_self_collision_detection(True)", arm.set_self_collision_detection(True))
         _check_code("set_mode(0)", arm.set_mode(0))
+        time.sleep(0.05)
         _check_code("set_state(0)", arm.set_state(0))
+        time.sleep(0.05)
 
         steps_executed = 0
         if isinstance(plan, StaticPosePlan):
@@ -449,8 +472,10 @@ def run_gate2_sdk_sim(
                 steps_executed += 1
                 t_target = t0 + (step_i + 1) * dt
                 rem = t_target - time.perf_counter()
-                if rem > 0.0:
-                    time.sleep(rem)
+                if rem > 0.0005:
+                    time.sleep(rem - 0.0003)
+                while time.perf_counter() < t_target:
+                    pass
 
             switch_controller_mode(arm, 0)
 
@@ -476,8 +501,13 @@ def run_gate2_sdk_sim(
                 if c_d != 0:
                     cleanup_errors.append(f"set_simulation_robot(False)={c_d}")
                 _wait_for_simulation_flag(arm, False)
+                time.sleep(0.15)
+                arm.motion_enable(enable=True)
+                time.sleep(0.05)
                 arm.set_mode(0)
+                time.sleep(0.10)
                 arm.set_state(0)
+                time.sleep(0.15)
             except Exception as exc:
                 cleanup_errors.append(str(exc))
             if cleanup_errors:

@@ -31,6 +31,7 @@ robots:
         max_vel_deg_s: 90.0
         max_acc_rad_s2: 4.5
     jerk_limit_rad_s3: 18.0
+    max_tcp_speed_m_s: 0.85
     min_self_distance_m: 0.005
     min_floor_distance_m: 0.05
     min_link_z_m: 0.05
@@ -67,6 +68,7 @@ robots:
         max_vel_deg_s: 90.0
         max_acc_rad_s2: 4.5
     jerk_limit_rad_s3: 18.0
+    max_tcp_speed_m_s: 0.85
     min_self_distance_m: 0.005
     min_floor_distance_m: 0.05
     min_link_z_m: 0.05
@@ -105,6 +107,7 @@ robots:
         max_vel_deg_s: 90.0
         max_acc_rad_s2: 4.5
     jerk_limit_rad_s3: 18.0
+    max_tcp_speed_m_s: 0.85
     min_self_distance_m: 0.005
     min_floor_distance_m: 0.05
     min_link_z_m: 0.05
@@ -141,6 +144,7 @@ robots:
         max_vel_deg_s: 90.0
         max_acc_rad_s2: 4.5
     jerk_limit_rad_s3: 18.0
+    max_tcp_speed_m_s: 0.45
     min_self_distance_m: 0.002
     min_floor_distance_m: 0.05
     min_link_z_m: 0.05
@@ -177,6 +181,7 @@ robots:
         max_vel_deg_s: 75.0
         max_acc_rad_s2: 3.5
     jerk_limit_rad_s3: 18.0
+    max_tcp_speed_m_s: 0.85
     min_self_distance_m: 0.005
     min_floor_distance_m: 0.05
     min_link_z_m: 0.05

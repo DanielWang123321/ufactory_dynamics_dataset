@@ -224,6 +224,7 @@ ufactory_dynamics/
 | `collect-sweep` | 执行 `Q1` / `Q2` 准静态正反向恒速扫掠采集 | `--confirm-real` + Gate 0–3 |
 | `collect-dynamic` | 执行 `D1` / `D2` 分级限速动态轨迹采集 | `--confirm-real` + Gate 0–3 |
 | `dataset-qa` | 对暂存或已有数据集运行 Gate 4 质检并转入正式 `datasets/` | 离线无真机 |
+| `dataset-index` | 校验全部已入库 QA-PASS 数据并生成全局索引 `datasets/INDEX.json` | 离线无真机 |
 
 ---
 
@@ -249,10 +250,10 @@ ufactory_dynamics/
 | 门禁 | 阶段 | 强制检查项与量化阈值 | 失败动作 |
 | --- | --- | --- | --- |
 | **Gate 0** | 连机只读门禁 | `IP <-> robot_key <-> SN <-> calibration_sha256` 四元绑定；`err==0, warn==0`；裸法兰配置（`tcp_load=[0,[0,0,0]]`, `gravity_dir=[0,0,-1]`, `report_tau_or_i=0`） | 立即断开连接，拒绝任何控制指令 |
-| **Gate 1** | 离线轨迹预检 | 按 `dt <= 4 ms` 全程采样：位置在限位内（裕度 `>= 0.01 rad`）、速度/加速度/加加速度不超机型红线、无自碰撞、全连杆基座高度 `z >= 50 mm` | 禁止生成执行计划，退出码非零 |
+| **Gate 1** | 离线轨迹预检 | 按 `dt <= 4 ms` 全程采样：位置在限位内（裕度 `>= 0.01 rad`）、关节速度/加速度/加加速度及笛卡尔 TCP 线速度包络（`max_tcp_speed_m_s`：`lite6 <= 0.45 m/s`、其余四机 `<= 0.85 m/s`，防范 `ControllerError 60`）不超机型红线、无自碰撞、全连杆基座高度 `z >= 50 mm` | 禁止生成执行计划，退出码非零 |
 | **Gate 2** | 控制器内部仿真 (`sdk-sim`) | 开启 `set_simulation_robot(True)` 与 `set_self_collision_detection(True)` 完整预演全轨迹，零控制器报警，退出仿真后编码器漂移 `<= 0.001 rad` | 置位暂停并退出仿真模式，阻断真机动作 |
 | **Gate 3** | 真机分级执行门禁 | 必须显式传入 `--confirm-real` 且轨迹 `program_sha256` 匹配；S/Q 速度硬限 `<= 40 °/s`，D 按低(`<=30 °/s`)→中(`<=60 °/s`)→高(`<=120 °/s`)逐级解锁；先跑冒烟子集/单周期再跑全量 | 任何 SDK 非零返回或报错立即 `set_state(4)` 停机，严禁自动清错 |
-| **Gate 4** | 离线清洗与 QA 门禁 | ① `30000` 有效采样率 `>= 200 Hz`、单步间隔 `<= 6.5 ms` 占比 `>= 99%`（兼容控制器 `~5.9 ms` 周期调度抖动并拦截 `~8.0 ms` 单帧丢包）、最大间隔 `< 15 ms`、无时钟倒退/NaN/Inf；<br>② S 工况稳态段 `max |actual_qd| <= 0.01 rad/s`，且 S1 20 姿态完整（子集禁止入库）及均值与 `ufactory_mujoco` 既有实测 L2 偏差 `<= 0.5 Nm`；<br>③ Q 工况恒速段速度波动 `< 12%`（平台均值对称性偏差 `< 10%`），正反向轨迹位置跨度偏差 `< 0.015 rad`；<br>④ D2 周期轨迹连续周期位置重复性 RMSE `< 0.005 rad`；<br>⑤ 采集结束平稳回零且 `err/warn=[0,0]`、`is_simulation_robot=False` | 滞留 `runs_staging/`，禁止合入 `datasets/` |
+| **Gate 4** | 离线清洗与 QA 门禁 | ① `30000` 有效采样率 `>= 200 Hz`、单步间隔 `<= 6.5 ms` 占比 `>= 99%`（兼容控制器 `~5.9 ms` 周期调度抖动并拦截 `~8.0 ms` 单帧丢包）、最大间隔 `< 15 ms`、无时钟倒退/NaN/Inf；<br>② S 工况稳态段满足 `static_settled_ok`（`p99 |actual_qd| <= 0.005 rad/s`、`max |actual_qd| <= 0.02 rad/s`、`max std(q) <= 0.001 rad`，兼容 `DL1000` 18-bit 编码器速度量化），且 S1 20 姿态完整（子集禁止入库）及均值与 `ufactory_mujoco` 既有实测 L2 偏差 `max <= 1.0 Nm` 且 `mean <= 0.35 Nm`；<br>③ Q 工况恒速段速度波动 `< max(12%, 0.006 rad/s)`（平台均值对称性偏差 `< 10%`），正反向轨迹位置跨度偏差 `< 0.015 rad`；<br>④ D1/D2 `Mode 1` 采用因果平滑滞后补偿轮廓跟踪误差检查，D2 基于与 `segment_id`/`cmd_q` 同源的 `host_mono_ns` 时钟对齐，连续周期位置重复性 RMSE `< 0.005 rad`；<br>⑤ 采集结束平稳回零且 `err/warn=[0,0]`、`is_simulation_robot=False` | 滞留 `runs_staging/`，禁止合入 `datasets/` |
 
 ---
 

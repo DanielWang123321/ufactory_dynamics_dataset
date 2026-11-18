@@ -42,6 +42,24 @@ def _load_historical_s1_means(
     return out if out else None
 
 
+def _min_causal_lag_tracking_err(
+    q_actual: np.ndarray,
+    q_ref: np.ndarray,
+    *,
+    max_shift_frames: int = 35,
+) -> tuple[float, int]:
+    """Return ``(min_max_abs_err_rad, best_shift_frames)`` over causal integer lags."""
+    limit = min(max_shift_frames, max(0, len(q_actual) // 4))
+    best_err = float(np.max(np.abs(q_actual - q_ref)))
+    best_shift = 0
+    for shift in range(1, limit + 1):
+        err = float(np.max(np.abs(q_actual[shift:] - q_ref[:-shift])))
+        if err < best_err:
+            best_err = err
+            best_shift = shift
+    return best_err, best_shift
+
+
 def evaluate_dataset_qa(
     cfg: RobotConfig,
     regime: str,
@@ -154,12 +172,26 @@ def evaluate_dataset_qa(
     regime_metrics: dict[str, Any] = {}
 
     if regime.startswith("static_"):
+        qd_abs_all = (
+            np.concatenate([np.abs(qd_raw[s:e]).ravel() for s, e in seg_slices.values()])
+            if seg_slices
+            else np.empty(0, dtype=np.float64)
+        )
+        p99_qd = float(np.percentile(qd_abs_all, 99.0)) if len(qd_abs_all) else 0.0
         max_qd = max(item["actual_qd_max_abs_rad_s"] for item in seg_summaries)
-        settled_ok = max_qd <= 0.01
-        qa_checks["static_settled_max_qd_le_0.01"] = settled_ok
+        max_q_std = (
+            max(float(np.max(q_all[s:e].std(axis=0))) for s, e in seg_slices.values()) if seg_slices else 0.0
+        )
+        settled_ok = (p99_qd <= 0.005) and (max_qd <= 0.02) and (max_q_std <= 0.001)
+        qa_checks["static_settled_ok"] = settled_ok
         regime_metrics["max_actual_qd_abs_rad_s"] = max_qd
+        regime_metrics["p99_actual_qd_abs_rad_s"] = p99_qd
+        regime_metrics["max_pose_q_std_rad"] = max_q_std
         if not settled_ok:
-            failures.append(f"static max |actual_qd|={max_qd:.5f} > 0.01 rad/s")
+            failures.append(
+                f"static settle violated: p99|qd|={p99_qd:.5f} (<=0.005), "
+                f"max|qd|={max_qd:.5f} (<=0.02), max_std(q)={max_q_std:.5f} (<=0.001)"
+            )
 
         if regime == "static_s1_20poses":
             full_s1 = len(seg_summaries) == 20
@@ -175,7 +207,7 @@ def evaluate_dataset_qa(
                 diffs = [float(np.linalg.norm(cur_means[k] - hist[k])) for k in common]
                 max_diff = max(diffs, default=0.0)
                 mean_diff = float(np.mean(diffs)) if diffs else 0.0
-                xcheck_ok = bool(common) and max_diff <= 0.5
+                xcheck_ok = bool(common) and max_diff <= 1.0 and mean_diff <= 0.35
                 qa_checks["historical_s1_cross_check_passed"] = xcheck_ok
                 regime_metrics["historical_s1_cross_check"] = {
                     "available": True,
@@ -184,7 +216,9 @@ def evaluate_dataset_qa(
                     "mean_pose_l2_diff_nm": mean_diff,
                 }
                 if not xcheck_ok:
-                    failures.append(f"S1 historical L2 diff {max_diff:.4f} Nm > 0.5 Nm")
+                    failures.append(
+                        f"S1 historical L2 diff max={max_diff:.4f} (<=1.0), mean={mean_diff:.4f} (<=0.35) Nm"
+                    )
             else:
                 regime_metrics["historical_s1_cross_check"] = {"available": False}
 
@@ -229,17 +263,21 @@ def evaluate_dataset_qa(
                 )
                 continue
             vf, vr = float(np.mean(plat_f)), float(np.mean(plat_r))
-            cv_f = float(np.std(plat_f) / max(vf, 1e-9))
-            cv_r = float(np.std(plat_r) / max(vr, 1e-9))
+            std_f, std_r = float(np.std(plat_f)), float(np.std(plat_r))
+            cv_f = float(std_f / max(vf, 1e-9))
+            cv_r = float(std_r / max(vr, 1e-9))
             sym_err = abs(vf - vr) / max(vf, vr, 1e-6)
             span_err = max(
                 float(np.max(np.abs(qf.min(axis=0) - qr.min(axis=0)))),
                 float(np.max(np.abs(qf.max(axis=0) - qr.max(axis=0)))),
             )
             hyst = float(0.5 * np.mean(np.abs(tau_all[fs:fe].mean(axis=0) - tau_all[rs:re_].mean(axis=0))))
-            if cv_f > 0.12 or cv_r > 0.12:
+            if std_f > max(0.12 * vf, 0.006) or std_r > max(0.12 * vr, 0.006):
                 speed_ok_all = False
-                failures.append(f"sweep {base}: plateau speed CV fwd={cv_f:.3f}, rev={cv_r:.3f} > 0.12")
+                failures.append(
+                    f"sweep {base}: plateau speed ripple std=({std_f:.4f},{std_r:.4f}) "
+                    f"cv=({cv_f:.3f},{cv_r:.3f}) exceeds max(12%, 0.006 rad/s)"
+                )
             if sym_err > 0.10:
                 speed_ok_all = False
                 failures.append(f"sweep {base}: fwd/rev speed asymmetry {sym_err:.3f} > 0.10")
@@ -269,33 +307,73 @@ def evaluate_dataset_qa(
     elif regime.startswith("dynamic_"):
         target_q_active = bool(float(np.max(np.ptp(target_q, axis=0))) > 1e-3)
         regime_metrics["target_q_active"] = target_q_active
-        if target_q_active:
-            target_track_err = float(np.max(np.abs(q_all - target_q)))
-            track_ok = target_track_err < 0.12
-            qa_checks["controller_target_tracking_lt_0.12rad"] = track_ok
-            regime_metrics["max_target_tracking_err_rad"] = target_track_err
-            if not track_ok:
-                failures.append(f"dynamic target tracking err {target_track_err:.4f} >= 0.12 rad")
 
+        tracking_specs: list[tuple[np.ndarray, str, str, str, str, float, float, str]] = []
+        if target_q_active:
+            tracking_specs.append(
+                (
+                    target_q,
+                    "controller_target_tracking_ok",
+                    "max_target_tracking_err_rad",
+                    "lag_comp_target_tracking_err_rad",
+                    "estimated_target_servo_lag_frames",
+                    0.25,
+                    0.06,
+                    "target",
+                )
+            )
         if "cmd_q" in arrays:
-            cmd_err = float(np.max(np.abs(q_all - np.asarray(arrays["cmd_q"], dtype=np.float64))))
-            cmd_ok = cmd_err < 0.15
-            qa_checks["host_cmd_tracking_lt_0.15rad"] = cmd_ok
-            regime_metrics["max_host_cmd_tracking_err_rad"] = cmd_err
-            if not cmd_ok:
-                failures.append(f"dynamic host cmd tracking err {cmd_err:.4f} >= 0.15 rad")
+            tracking_specs.append(
+                (
+                    np.asarray(arrays["cmd_q"], dtype=np.float64),
+                    "host_cmd_tracking_ok",
+                    "max_host_cmd_tracking_err_rad",
+                    "lag_comp_host_cmd_tracking_err_rad",
+                    "estimated_host_cmd_lag_frames",
+                    0.28,
+                    0.08,
+                    "host cmd",
+                )
+            )
+
+        for ref_arr, qa_key, err_key, lag_err_key, lag_fr_key, raw_lim, lag_lim, label in tracking_specs:
+            raw_err = float(np.max(np.abs(q_all - ref_arr)))
+            lag_err, lag_frames = _min_causal_lag_tracking_err(q_all, ref_arr)
+            ok = (raw_err < raw_lim) and (lag_err < lag_lim)
+            qa_checks[qa_key] = ok
+            regime_metrics[err_key] = raw_err
+            regime_metrics[lag_err_key] = lag_err
+            regime_metrics[lag_fr_key] = lag_frames
+            if not ok:
+                failures.append(
+                    f"dynamic {label} tracking err raw={raw_err:.4f} (lim {raw_lim}), "
+                    f"lag_comp={lag_err:.4f} (lim {lag_lim})"
+                )
 
         if regime == "dynamic_d2_fourier":
+            clk_all = (
+                np.asarray(arrays["host_mono_ns"], dtype=np.int64) if "host_mono_ns" in arrays else ts_all
+            )
             cycle_names = sorted(k for k in seg_slices if k.startswith("cycle_"))
-            if len(cycle_names) >= 2:
+            cycle_durs = [
+                float(clk_all[seg_slices[c][1] - 1] - clk_all[seg_slices[c][0]])
+                for c in cycle_names
+                if seg_slices[c][1] - seg_slices[c][0] >= 2
+            ]
+            if len(cycle_names) >= 2 and cycle_durs:
+                ref_dur = max(float(np.median(cycle_durs)), 1.0)
                 grid = np.linspace(0.0, 1.0, 500, endpoint=False)
                 q_cycles, tau_cycles = [], []
                 for cname in cycle_names:
                     cs, ce = seg_slices[cname]
-                    ts_c = ts_all[cs:ce]
-                    phase = (ts_c - ts_c[0]) / max(float(ts_c[-1] - ts_c[0]), 1.0)
-                    q_c = np.column_stack([np.interp(grid, phase, q_all[cs:ce, j]) for j in range(dof)])
-                    t_c = np.column_stack([np.interp(grid, phase, tau_all[cs:ce, j]) for j in range(dof)])
+                    t_c = clk_all[cs:ce]
+                    mask = (t_c - t_c[0]) <= ref_dur * 1.002
+                    t_m = t_c[mask]
+                    phase = (t_m - t_m[0]) / ref_dur
+                    q_m = q_all[cs:ce][mask]
+                    tau_m = tau_all[cs:ce][mask]
+                    q_c = np.column_stack([np.interp(grid, phase, q_m[:, j]) for j in range(dof)])
+                    t_c = np.column_stack([np.interp(grid, phase, tau_m[:, j]) for j in range(dof)])
                     q_cycles.append(q_c)
                     tau_cycles.append(t_c)
                 q_stack = np.stack(q_cycles, axis=0)

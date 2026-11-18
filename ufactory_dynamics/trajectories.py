@@ -463,6 +463,20 @@ def build_d1_plan(
             move_duration_s=dur,
             hold_duration_s=hold,
         )
+        ts_chk = np.linspace(0.0, dur, max(9, int(dur / 0.02) + 1), dtype=np.float64)
+        q_chk = np.vstack([seg.evaluate(float(tv))[0] for tv in ts_chk])
+        qd_chk = np.vstack([seg.evaluate(float(tv))[1] for tv in ts_chk])
+        v_tcp = env.max_tcp_speed(q_chk, qd_chk)
+        if v_tcp > cfg.max_tcp_speed_m_s:
+            dur = math.ceil((dur * (v_tcp / cfg.max_tcp_speed_m_s) * 1.01) / DEFAULT_SERVO_DT_S)
+            dur *= DEFAULT_SERVO_DT_S
+            seg = QuinticSegment(
+                name=f"d1_seg{idx}",
+                q_start=qs,
+                q_end=qe,
+                move_duration_s=dur,
+                hold_duration_s=hold,
+            )
         segments.append(seg)
         total_dur += seg.total_duration_s
 
@@ -608,6 +622,13 @@ def build_d2_plan(
         if all(env.evaluate_pose(row, limit_margin_rad=0.05)["ok"] for row in q_cand):
             break
         alpha *= 0.85
+
+    tier_tcp_cap = {"low": 0.62, "med": 0.82, "high": 1.00}.get(speed_tier, 1.0) * cfg.max_tcp_speed_m_s
+    for _ in range(3):
+        v_tcp = env.max_tcp_speed(center[None, :] + alpha * q_u, alpha * qd_u)
+        if v_tcp <= tier_tcp_cap:
+            break
+        alpha *= (tier_tcp_cap / v_tcp) * 0.99
 
     a_scaled = a_norm * alpha
     b_scaled = b_norm * alpha

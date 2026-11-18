@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -11,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from .config import DATASETS_ROOT, REPO_ROOT
 
 SCHEMA_VERSION = "1.0"
 FORBIDDEN_PREFIXES = ("mujoco_", "genesis_")
@@ -474,3 +477,83 @@ def build_columns_dict(
         for idx in range(dof):
             cols[f"{prefix}_J{idx + 1}_{unit}"] = arr[:, idx]
     return cols
+
+
+def build_datasets_index(datasets_root: Path | None = None) -> dict[str, Any]:
+    """Validate all QA-PASS datasets under ``datasets_root`` and write ``INDEX.json``."""
+    root = Path(datasets_root) if datasets_root is not None else DATASETS_ROOT
+    root.mkdir(parents=True, exist_ok=True)
+    root_resolved = root.resolve()
+    repo_resolved = REPO_ROOT.resolve()
+    anchor = repo_resolved if root_resolved.is_relative_to(repo_resolved) else root_resolved.parent
+
+    loaded_runs: list[LoadedDataset] = []
+    for manifest_path in sorted(root.glob("*/*/*/manifest.json")):
+        loaded_runs.append(load_dataset(manifest_path.parent, require_pass=True))
+
+    loaded_runs.sort(
+        key=lambda ds: (
+            ds.manifest.robot_name,
+            ds.manifest.regime,
+            ds.manifest.speed_tier,
+            ds.manifest.run_id,
+        )
+    )
+
+    robots_summary: dict[str, dict[str, Any]] = {}
+    runs_list: list[dict[str, Any]] = []
+    for ds in loaded_runs:
+        m = ds.manifest
+        files: dict[str, dict[str, Any]] = {}
+        for fpath in sorted(p for p in ds.run_dir.iterdir() if p.is_file()):
+            files[fpath.name] = {
+                "sha256": hashlib.sha256(fpath.read_bytes()).hexdigest(),
+                "size_bytes": int(fpath.stat().st_size),
+            }
+
+        rob_entry = robots_summary.setdefault(
+            m.robot_name,
+            {
+                "robot_name": m.robot_name,
+                "robot_key": m.robot_key,
+                "serial_number": m.serial_number,
+                "dof": m.dof,
+                "calibration_path": m.calibration_path,
+                "calibration_sha256": m.calibration_sha256,
+                "run_count": 0,
+            },
+        )
+        rob_entry["run_count"] += 1
+
+        runs_list.append(
+            {
+                "robot_name": m.robot_name,
+                "robot_key": m.robot_key,
+                "serial_number": m.serial_number,
+                "dof": m.dof,
+                "regime": m.regime,
+                "speed_tier": m.speed_tier,
+                "run_id": m.run_id,
+                "path": str(ds.run_dir.resolve().relative_to(anchor)),
+                "frame_count": int(len(ds.timestamp_us)),
+                "actual_hz_median": float(m.sampling_stats.get("actual_hz_median", 0.0)),
+                "storage_format": str(m.sampling_stats.get("storage_format", "")),
+                "qa_status": m.qa_status,
+                "program_sha256": m.program_sha256,
+                "calibration_sha256": m.calibration_sha256,
+                "files": files,
+            }
+        )
+
+    index_payload: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "generated_at_utc": utc_now_iso(),
+        "total_runs": len(runs_list),
+        "robots": robots_summary,
+        "runs": runs_list,
+    }
+    assert_no_forbidden_keys(index_payload, context="index")
+    (root / "INDEX.json").write_text(
+        json.dumps(index_payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    return index_payload

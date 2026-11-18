@@ -2,7 +2,7 @@
 
 UFACTORY 五款裸法兰机械臂真机动力学私有数据集与采集质检仓库，用于为公开仿真仓库 `ufactory_mujoco` 与 `ufactory_genesis` 提供可追溯、仿真器中立（Simulator-Agnostic）的真机运动学标定与动力学真值数据。
 
-> **当前进展**：已完成核心采集/QA 软件包、五机标定入库、五机 TCP `30000` 只读核验及 `xarm6` 固件摸底/S1 闭环冒烟；因真机暂不可用，采集流程已安全暂停，详细状态与恢复命令见 [todolist.md](todolist.md)。
+> **当前进展**：已完成全部 5 款机械臂（`xarm6`、`lite6`、`xarm5`、`uf850`、`xarm7`）共 **50/50 组**（`619,784` 帧，`273 MB`）裸法兰真机动力学数据集采集、Gate-4 QA 质检入库与全局索引冻结（[datasets/INDEX.json](datasets/INDEX.json)），可供 `ufactory_mujoco` 与 `ufactory_genesis` 通过 `ufactory_dynamics.schema.load_dataset()` 只读消费；阶段进度与验收明细见 [todolist.md](todolist.md) 与 [worklog.md](worklog.md)。
 
 ## 环境要求
 
@@ -33,6 +33,7 @@ UFACTORY 五款裸法兰机械臂真机动力学私有数据集与采集质检�
 | `collect-sweep --robot <r> --regime {q1,q2} --confirm-real` | 执行准静态 Q1/Q2 双向扫掠采集 | 是 |
 | `collect-dynamic --robot <r> --regime {d1,d2} --tier {low,med,high} --confirm-real` | 执行多速度梯度动态激励采集（严格低 → 中 → 高） | 是 |
 | `dataset-qa <run_dir> [--promote \| --allow-subset]` | 离线执行 Gate 4 质检并转入正式 `datasets/` | 否 |
+| `dataset-index` | 校验全部已入库数据集并生成全局索引 `datasets/INDEX.json` | 否 |
 
 ## 仓库结构
 
@@ -49,9 +50,9 @@ ufactory_dynamics/
 ├── configs/               # 机型限值、S1 姿态与固件语义标定结果
 ├── assets/                # Gate 1 离线安全预检用无视觉最小模型与碰撞 STL
 ├── ufactory_dynamics/     # 采集、安全门禁、清洗 QA、Schema 与 CLI 核心包
-├── tests/                 # 离线 pytest 单元测试（17 项）
+├── tests/                 # 离线 pytest 单元测试（20 项）
 ├── runs_staging/          # 未入库暂存目录（Git 忽略）
-└── datasets/              # 经 Gate 4 质检通过的正式真机数据集（待阶段三采集入库）
+└── datasets/              # 经 Gate 4 QA 的 50 组五机正式真机数据集与 INDEX.json
 ```
 
 ## 核心文档

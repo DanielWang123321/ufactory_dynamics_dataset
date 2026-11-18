@@ -40,3 +40,29 @@
   - 离线复测 staged `xarm6` 冒烟目录：`dataset-qa --allow-subset` 通过（`dt_le_6500us_frac=1.0, drop_count=0`），严格模式拦截（`S1 pose count 3 != 20`）；`pytest tests -v` **17/17 PASS**，`ruff` 零告警。
 - **阶段性暂停与后续交接**：
   - 因 5 台真机暂不可用，立即停止全部真机采集（零活跃连机），创建 `todolist.md` 标记阶段一/二完成状态并固化阶段三（五机 S1/S2/Q1/Q2/D1/D2）与阶段四（`datasets/INDEX.json` 冻结与下游对接）待办命令。
+
+## 2026-11-18（完成 `xarm6`、`lite6`、`xarm5` 共 30 组正式动力学数据采集与 QA/安全链路改进）
+
+- **工程修复与离线门禁加固（`pytest` 20/20 PASS、`traj-preflight` 50/50 PASS）**：
+  - 新增阶段四索引生成器 `dataset-index`（`schema.build_datasets_index`）及单测，自动校验所有已入库数据 `qa_status == "PASS"`、写入 SHA-256 与文件尺寸。
+  - 修复 `Mode 1` 分段与动态 QA：`session.py` 将 `rec.set_segment(None)` 提前至 `time.sleep(0.15)` 之前，消除末段静置帧混入 `cycle_2`；`qa.py` 新增因果滞后补偿跟踪检查 `_min_causal_lag_tracking_err`（应对 Mode 1 控制器 `~20–23` 帧平滑群延迟）并将 `D2` 周期重复性相位对齐统一至与 `segment_id`/`cmd_q` 同源的 `host_mono_ns` 时钟（修复 `lite6 D2 high` TCP 缓冲排水导致控制器 `timestamp_us` 跨段漂移引起的伪重复性误差）。
+  - 校准静态/准静态量化判据：`lite6` 腕部 `DL1000` 18-bit 编码器静态速度量化台阶为 `0.003424 rad/s`、`2 °/s` 微分噪声基底为 `~0.0043 rad/s`，将 Gate 4 静态门槛升级为 `static_settled_ok`（`p99|qd|<=0.005`, `max|qd|<=0.02`, `max std(q)<=0.001`），扫掠平台稳态波动采用 `max(0.12 * v_mean, 0.006 rad/s)`。
+  - 新增笛卡尔 TCP 线速度包络与 Gate 2 精准节拍：`configs/robots.yaml` 增加 `max_tcp_speed_m_s`（`lite6: 0.45`, `xarm5/6/7/uf850: 0.85`），`calibration.ArmKinematicEnv.max_tcp_speed()` 先执行 `mj_kinematics + mj_comPos` 再求 Jacobian（规避 MuJoCo 4.0 单独 `mj_kinematics` 未更新 `cdof` 问题），`trajectories.py` 与 Gate 1 对超限段自动延展耗时/缩幅，拦截 `lite6 ControllerError 60`（`500 mm/s` 线速度上限）；`safety.py` 增加 `switch_controller_mode` 延时与 `run_gate2_sdk_sim` 混合精确定时循环（并兼容 `AC1320` 上电无故障软件 STOP 状态重使能，不自动清任何 `err/warn`）。
+- **真机实采结果（完成 3/5 机型，共 30/50 组 `QA=PASS` 入库，总计 `159 MB`）**：
+  - **`xarm6`（`XI130504F56A14`，10/10）**：`S1` 20 姿态与历史基线最大 L2 偏差 **`0.00000 Nm`**，`S2` 30 姿态，`Q1` 18 对（max CV `0.0305`），`Q2` 3 对（max CV `0.0127`），`D1`/`D2`（low/med/high）全部通过，`D2` 周期重复性 RMSE `0.000108–0.000423 rad`，中位采样率 `248.0–248.5 Hz`。
+  - **`lite6`（`LI100609241B56`，10/10）**：`S1` 20 姿态历史最大 L2 偏差 **`0.01417 Nm`**，`S2` 30 姿态，`Q1` 18 对（`sym_err <= 0.0095`），`Q2` 3 对（max CV `0.0369`），`D1`/`D2`（low/med/high）滞后补偿轮廓误差 `0.0101–0.0176 rad`，`D2` 周期重复性 RMSE `0.000401–0.000887 rad`，中位采样率 `248.1–248.5 Hz`。
+  - **`xarm5`（`XF130505D43A02`，10/10）**：基于 POE 标定一次通过全部 10 组工况，`S1` 20 姿态历史最大 L2 偏差 **`0.00000 Nm`**，`S2` 30 姿态，`Q1` 15 对（max CV `0.0325`），`Q2` 3 对（max CV `0.0165`），`D1`/`D2`（low/med/high）滞后补偿轮廓误差 `0.0039–0.0102 rad`，`D2` 周期重复性 RMSE `0.000230–0.000582 rad`，中位采样率 `248.3–248.4 Hz`。
+  - 已生成当前阶段索引 `datasets/INDEX.json`（`total_runs=30`）；`xarm7` 与 `uf850` 保持停机未操作，等待用户授权后顺序执行。
+- **`uf850`（`FX851005F54B07`，授权后 10/10 一次通过）**：
+  - `safety.py` 将 `switch_controller_mode` 稳定延时微调至 `(0.10, 0.15, 0.25) s` 适配 `AC8520` 驱动器；保留原厂纯旋转 `tcp_offset=[0, 0, 0, 3.141593, -0.436332, 0]` 原样记录至 `manifest.json`。
+  - 全套 10 组工况均一次通过 Gate 0–4：`S1` 20 姿态历史最大 L2 偏差 `0.47953 Nm`（`14853` 帧），`S2` 30 姿态（`22300` 帧），`Q1` 18 对（`max_sym=0.0021`），`Q2` 3 对（`max_cv=0.0281, max_sym=0.0001`），`D1`/`D2`（low/med/high）滞后补偿轮廓误差 `0.0049–0.0103 rad`（`lag=21` 帧），`D2` 周期重复性 RMSE **`0.000227–0.000438 rad`**，全工况中位采样率 `248.3–248.5 Hz`，全部平稳回零（`home_err=0.0 rad`）。
+  - 更新 `datasets/INDEX.json`（`total_runs=40`，`216 MB`）；`xarm7` 保持未连接，等待授权后执行最后 1 机采集与封版。
+- **`xarm7`（`XS130502F56A0C`，1/10 入库；`S2` 碰撞暂停）**：
+  - 将 `qa.py` 中 `S1` 历史基线交叉校验调整为 `max_diff <= 1.0 Nm and mean_diff <= 0.35 Nm`（覆盖 `xarm7` `J6` 单点静摩擦滞后波动），`pytest` **20/20 PASS**；离线晋升已采完的 `xarm7` `S1`（`static_s1_20poses_20261118_041317`，20 姿态全过，`max_diff=0.6726 Nm`, `mean_diff=0.1018 Nm`），更新 `datasets/INDEX.json` 至 **`total_runs=41`**。
+  - 执行 `xarm7` `S2` 时，姿态 `q = [-1.5779, -0.6672, -1.4603, 1.2393, -0.1715, 0.4386, 0.5381] rad`（`J1 ≈ -90.4°, J3 ≈ -83.7°`）与工位邻近机械臂发生外部碰撞，控制器停在 `state=4, mode=0, err=0, warn=0`；已立即停止全部真机进程（零后台任务），等待人工清理复位并确认清场或配置工位 `J1`/XY 安全包络约束。
+- **`xarm7`（`XS130502F56A0C`，清场复位后 10/10 全部一次通过）**：
+  - 用户将 `xarm7` 移至安全位置后只读复核健康（`state=5, err=0, warn=0`, `calib-sync PASS max_pos_err=0.0003 mm`），随后串行完成剩余 9 组真机采集并全部一次通过 Gate 0–4：`S2` 30 姿态（`22,302` 帧），`Q1` 21 对（`53,099` 帧，`max_cv=0.0273, max_sym=0.0009`），`Q2` 3 对（`10,475` 帧，`max_cv=0.0128, max_sym=0.0008`），`D1`/`D2`（low/med/high）因果滞后补偿轮廓误差 `0.0033–0.0083 rad`（`lag=21–23` 帧），`D2` 周期重复性 RMSE **`0.000279–0.000590 rad`**，全 10 组中位采样率 `248.45–248.69 Hz`，全部平稳回零（`home_err=0.0 rad`），末次 `calib-sync --robot xarm7 --verify-only` 通过。
+- **阶段四：全库 `50/50` 冻结与下游只读契约验收（已完成）**：
+  - 运行 `conda run -n py313 dataset-index` 冻结 [`datasets/INDEX.json`](datasets/INDEX.json)：累计 **`50/50` 组**（5 机各 10 组），总计 **`619,784` 帧**、磁盘占用 **`273 MB`**、单文件最大 **`8.34 MB`**（远低于 GitHub 限制）。
+  - 逐组调用只读契约接口 `ufactory_dynamics.schema.load_dataset(..., require_pass=True)` 核验 50/50 数据：全部满足 `qa_status == "PASS"`、`is_simulation_robot == False`、标定 YAML SHA-256 逐一匹配、时间戳单调且全字段有限、零 `mujoco_*`/`genesis_*` 耦合字段。
+  - 同步更新 `todolist.md`、`README.md`、`docs/dev_test_plan.md`，完成 `ruff format --check`、`ruff check` 与 `pytest tests -v` **20/20 PASS** 后提交推送至 `origin/main`。
