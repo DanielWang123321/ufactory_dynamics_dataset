@@ -21,7 +21,7 @@ htmlcov/
 tmp/
 *.tmp
 
-# 未通过 QA 门禁的采集暂存区（通过 QA 后才移入 datasets/ 入库）
+# 采集暂存目录（通过数据质量校验后归档至 datasets/）
 runs_staging/
 
 # 说明：calibrations/ 与通过 QA 的正式 datasets/ 均受 Git 版本控制。

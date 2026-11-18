@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ufactory-dynamics-dataset"
-version = "0.1.0"
+version = "0.0.1"
 description = "Real-robot bare-flange dynamics dataset collection, QA, and simulator-agnostic schema for UFACTORY arms"
 readme = "README.md"
 requires-python = ">=3.12"
