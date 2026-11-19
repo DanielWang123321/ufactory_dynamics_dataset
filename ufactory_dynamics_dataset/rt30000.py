@@ -6,17 +6,20 @@ import socket
 import struct
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
 RT30000_PORT = 30000
 RT30000_PACKET_BYTES = 804
+_FT_OFFSET_BYTES = 688
+_FT_END_BYTES = 736
 
 _STRUCT_HEADER = struct.Struct(">IQBH")  # data_size (4), timestamp_us (8), state_mode (1), cmd_num (2)
 _STRUCT_VEC7 = struct.Struct("<7f")
 _STRUCT_JOINT_BLOCK = struct.Struct("<56f")  # 8 consecutive 7-float vectors at offset 32..256
+_STRUCT_FT_BLOCK = struct.Struct("<12f")  # ft_raw_force (6f) + ft_ext_force (6f) at offset 688..736
 
 
 @dataclass(frozen=True)
@@ -36,16 +39,25 @@ class RT30000Packet:
     actual_qdd: np.ndarray
     actual_current: np.ndarray
     estimated_tau: np.ndarray
+    ft_raw_force: np.ndarray = field(default_factory=lambda: np.zeros(6, dtype=np.float64))
+    ft_ext_force: np.ndarray = field(default_factory=lambda: np.zeros(6, dtype=np.float64))
 
 
 def decode_rt30000_packet(raw: bytes | memoryview, *, host_mono_ns: int = 0) -> RT30000Packet:
-    """Decode a single 804-byte TCP 30000 binary frame into radians/Nm/A arrays."""
+    """Decode a single 804-byte TCP 30000 binary frame into radians/Nm/A and optional F/T wrench arrays."""
     if len(raw) < 256:
         raise ValueError(f"RT30000 frame too short: {len(raw)} bytes")
     data_size, timestamp_us, state_mode, cmd_num = _STRUCT_HEADER.unpack_from(raw, 0)
     if data_size != len(raw) and data_size != RT30000_PACKET_BYTES:
         raise ValueError(f"unexpected data_size={data_size} for frame len={len(raw)}")
     vecs = np.asarray(_STRUCT_JOINT_BLOCK.unpack_from(raw, 32), dtype=np.float64).reshape(8, 7)
+    if len(raw) >= _FT_END_BYTES:
+        ft_vals = np.asarray(_STRUCT_FT_BLOCK.unpack_from(raw, _FT_OFFSET_BYTES), dtype=np.float64)
+        ft_raw = ft_vals[:6].copy()
+        ft_ext = ft_vals[6:].copy()
+    else:
+        ft_raw = np.zeros(6, dtype=np.float64)
+        ft_ext = np.zeros(6, dtype=np.float64)
     return RT30000Packet(
         timestamp_us=int(timestamp_us),
         host_mono_ns=int(host_mono_ns),
@@ -60,6 +72,8 @@ def decode_rt30000_packet(raw: bytes | memoryview, *, host_mono_ns: int = 0) -> 
         actual_qdd=vecs[5].copy(),
         actual_current=vecs[6].copy(),
         estimated_tau=vecs[7].copy(),
+        ft_raw_force=ft_raw,
+        ft_ext_force=ft_ext,
     )
 
 
@@ -242,6 +256,8 @@ def probe_rt30000(ip: str, *, duration_s: float = 1.0) -> dict[str, Any]:
         "non_monotonic_count": int(np.sum(dt <= 0)),
         "state": int(rows[-1][1].state),
         "mode": int(rows[-1][1].mode),
+        "ft_raw_sample": np.round(rows[-1][1].ft_raw_force, 4).tolist(),
+        "ft_ext_sample": np.round(rows[-1][1].ft_ext_force, 4).tolist(),
     }
 
 
@@ -249,11 +265,12 @@ def packets_to_arrays(
     records: list[tuple[str, RT30000Packet]],
     *,
     dof: int,
+    include_ft: bool = False,
 ) -> dict[str, np.ndarray]:
     """Convert recorded ``(segment_id, RT30000Packet)`` list into dense NumPy arrays."""
     if not records:
         raise ValueError("no RT30000 packets recorded")
-    return {
+    out = {
         "segment_id": np.asarray([seg for seg, _ in records], dtype=str),
         "timestamp_us": np.asarray([p.timestamp_us for _, p in records], dtype=np.int64),
         "host_mono_ns": np.asarray([p.host_mono_ns for _, p in records], dtype=np.int64),
@@ -269,3 +286,7 @@ def packets_to_arrays(
         "actual_current": np.vstack([p.actual_current[:dof] for _, p in records]),
         "estimated_tau": np.vstack([p.estimated_tau[:dof] for _, p in records]),
     }
+    if include_ft:
+        out["ft_raw_force"] = np.vstack([p.ft_raw_force for _, p in records])
+        out["ft_ext_force"] = np.vstack([p.ft_ext_force for _, p in records])
+    return out

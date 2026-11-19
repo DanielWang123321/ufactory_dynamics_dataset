@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 
+from .calibration import ArmKinematicEnv, KinematicsCalibration
 from .cleaning import iter_contiguous_segments
 from .config import RobotConfig
 from .schema import SCHEMA_VERSION, DatasetSummary
@@ -60,6 +61,74 @@ def _min_causal_lag_tracking_err(
     return best_err, best_shift
 
 
+def _fit_ft_gravity_identification(
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    q_means: list[np.ndarray],
+    ft_raw_means: list[np.ndarray],
+    ft_ext_means: list[np.ndarray],
+) -> dict[str, Any]:
+    """Identify effective downstream mass, bias, and lever arm from multi-pose F/T means."""
+    env = ArmKinematicEnv(cfg, calib)
+    world_g = np.array([0.0, 0.0, -9.80665], dtype=np.float64)
+    g_flange_list: list[np.ndarray] = []
+    for q_k in q_means:
+        env.fk_site(q_k)
+        rot = env.data.site_xmat[env.site_id].reshape(3, 3)
+        g_flange_list.append(rot.T @ world_g)
+
+    g_mat = np.vstack(g_flange_list)  # (K, 3)
+    f_raw = np.vstack([row[:3] for row in ft_raw_means])  # (K, 3)
+    tau_raw = np.vstack([row[3:] for row in ft_raw_means])  # (K, 3)
+    ft_ext_arr = np.vstack(ft_ext_means)
+
+    design_f = np.hstack([np.ones((len(q_means), 1), dtype=np.float64), g_mat])
+    sol_f, _, _, _ = np.linalg.lstsq(design_f, f_raw, rcond=None)
+    f_bias = sol_f[0, :]
+    mass_mat = sol_f[1:, :].T  # (3, 3)
+    f_pred = design_f @ sol_f
+    force_rmse_n = float(np.sqrt(np.mean((f_raw - f_pred) ** 2)))
+    svals = np.linalg.svd(mass_mat, compute_uv=False)
+    effective_mass_kg = float(np.mean(svals))
+
+    out: dict[str, Any] = {
+        "pose_count": len(q_means),
+        "effective_mass_kg": effective_mass_kg,
+        "mass_matrix_singular_values_kg": [float(v) for v in svals],
+        "mass_matrix": np.round(mass_mat, 6).tolist(),
+        "force_bias_n": np.round(f_bias, 4).tolist(),
+        "force_fit_rmse_n": force_rmse_n,
+        "ft_ext_force_rms_n": float(np.sqrt(np.mean(ft_ext_arr[:, :3] ** 2))),
+        "ft_ext_torque_rms_nm": float(np.sqrt(np.mean(ft_ext_arr[:, 3:] ** 2))),
+    }
+
+    if effective_mass_kg > 0.05:
+        f_grav = f_raw - f_bias[None, :]
+        rows_a: list[np.ndarray] = []
+        rows_b: list[np.ndarray] = []
+        for fg, tr in zip(f_grav, tau_raw):
+            fx, fy, fz = float(fg[0]), float(fg[1]), float(fg[2])
+            rows_a.append(
+                np.array(
+                    [
+                        [1.0, 0.0, 0.0, 0.0, fz, -fy],
+                        [0.0, 1.0, 0.0, -fz, 0.0, fx],
+                        [0.0, 0.0, 1.0, fy, -fx, 0.0],
+                    ],
+                    dtype=np.float64,
+                )
+            )
+            rows_b.append(tr)
+        a_tau = np.vstack(rows_a)
+        b_tau = np.concatenate(rows_b)
+        sol_t, _, _, _ = np.linalg.lstsq(a_tau, b_tau, rcond=None)
+        tau_pred = a_tau @ sol_t
+        out["torque_bias_nm"] = np.round(sol_t[:3], 5).tolist()
+        out["com_from_sensor_origin_mm"] = np.round(sol_t[3:] * 1000.0, 3).tolist()
+        out["torque_fit_rmse_nm"] = float(np.sqrt(np.mean((b_tau - tau_pred) ** 2)))
+    return out
+
+
 def evaluate_dataset_qa(
     cfg: RobotConfig,
     regime: str,
@@ -67,8 +136,10 @@ def evaluate_dataset_qa(
     *,
     historical_reports_root: Path = HISTORICAL_REPORTS_ROOT,
     allow_subset: bool = False,
+    target_hz: int = 250,
+    calib: KinematicsCalibration | None = None,
 ) -> tuple[bool, DatasetSummary, dict[str, Any]]:
-    """Compute per-segment summary and run Gate 4 QA checks across stream and regime rules."""
+    """Compute per-segment summary and run dataset QA checks across stream and regime rules."""
     ts_all = np.asarray(arrays["timestamp_us"], dtype=np.int64)
     segs_arr = np.asarray(arrays["segment_id"], dtype=str)
     state_all = np.asarray(arrays["state"], dtype=np.int64)
@@ -78,6 +149,9 @@ def evaluate_dataset_qa(
     target_q = np.asarray(arrays["target_q"], dtype=np.float64)
     cur_all = np.asarray(arrays["actual_current"], dtype=np.float64)
     tau_all = np.asarray(arrays["estimated_tau"], dtype=np.float64)
+    has_ft = "ft_raw_force" in arrays and "ft_ext_force" in arrays
+    ft_raw_all = np.asarray(arrays["ft_raw_force"], dtype=np.float64) if has_ft else None
+    ft_ext_all = np.asarray(arrays["ft_ext_force"], dtype=np.float64) if has_ft else None
 
     dof = cfg.dof
     non_finite_count = 0
@@ -92,6 +166,8 @@ def evaluate_dataset_qa(
     ):
         arr = np.asarray(arrays[key], dtype=np.float64)
         non_finite_count += int(np.sum(~np.isfinite(arr)))
+    if ft_raw_all is not None and ft_ext_all is not None:
+        non_finite_count += int(np.sum(~np.isfinite(ft_raw_all))) + int(np.sum(~np.isfinite(ft_ext_all)))
 
     dt_parts: list[np.ndarray] = []
     non_monotonic_count = 0
@@ -116,25 +192,38 @@ def evaluate_dataset_qa(
         tau_seg = tau_all[start:end]
         cur_seg = cur_all[start:end]
         qd_seg = qd_raw[start:end]
-        seg_summaries.append(
-            {
-                "segment_id": seg_name,
-                "n_frames": int(end - start),
-                "duration_s": float((ts[-1] - ts[0]) * 1e-6) if len(ts) >= 2 else 0.0,
-                "hz_median": hz,
-                "dt_us_p99": p99_dt,
-                "dt_us_max": max_dt,
-                "q_mean_rad": np.round(q_seg.mean(axis=0), 6).tolist(),
-                "actual_qd_max_abs_rad_s": float(np.max(np.abs(qd_seg))),
-                "tau_mean_nm": np.round(tau_seg.mean(axis=0), 6).tolist(),
-                "tau_median_nm": np.round(np.median(tau_seg, axis=0), 6).tolist(),
-                "tau_std_nm": np.round(tau_seg.std(axis=0), 6).tolist(),
-                "tau_min_nm": np.round(tau_seg.min(axis=0), 6).tolist(),
-                "tau_max_nm": np.round(tau_seg.max(axis=0), 6).tolist(),
-                "current_mean_a": np.round(cur_seg.mean(axis=0), 6).tolist(),
-                "current_std_a": np.round(cur_seg.std(axis=0), 6).tolist(),
-            }
-        )
+        seg_item: dict[str, Any] = {
+            "segment_id": seg_name,
+            "n_frames": int(end - start),
+            "duration_s": float((ts[-1] - ts[0]) * 1e-6) if len(ts) >= 2 else 0.0,
+            "hz_median": hz,
+            "dt_us_p99": p99_dt,
+            "dt_us_max": max_dt,
+            "q_mean_rad": np.round(q_seg.mean(axis=0), 6).tolist(),
+            "actual_qd_max_abs_rad_s": float(np.max(np.abs(qd_seg))),
+            "tau_mean_nm": np.round(tau_seg.mean(axis=0), 6).tolist(),
+            "tau_median_nm": np.round(np.median(tau_seg, axis=0), 6).tolist(),
+            "tau_std_nm": np.round(tau_seg.std(axis=0), 6).tolist(),
+            "tau_min_nm": np.round(tau_seg.min(axis=0), 6).tolist(),
+            "tau_max_nm": np.round(tau_seg.max(axis=0), 6).tolist(),
+            "current_mean_a": np.round(cur_seg.mean(axis=0), 6).tolist(),
+            "current_std_a": np.round(cur_seg.std(axis=0), 6).tolist(),
+        }
+        if ft_raw_all is not None and ft_ext_all is not None:
+            fr_seg = ft_raw_all[start:end]
+            fe_seg = ft_ext_all[start:end]
+            seg_item["ft_raw_mean"] = np.round(fr_seg.mean(axis=0), 6).tolist()
+            seg_item["ft_raw_std"] = np.round(fr_seg.std(axis=0), 6).tolist()
+            seg_item["ft_ext_mean"] = np.round(fe_seg.mean(axis=0), 6).tolist()
+            seg_item["ft_ext_std"] = np.round(fe_seg.std(axis=0), 6).tolist()
+        seg_summaries.append(seg_item)
+
+    if int(target_hz) == 200:
+        min_hz, dt_thresh_us, dt_max_lim = 190.0, 8000, 20000
+        hz_key, dt_key = "hz_median_ge_190", "dt_le_8000us_frac"
+    else:
+        min_hz, dt_thresh_us, dt_max_lim = 200.0, 6500, 15000
+        hz_key, dt_key = "hz_median_ge_200", "dt_le_6500us_frac"
 
     if dt_parts:
         dt_cat = np.concatenate(dt_parts)
@@ -142,36 +231,48 @@ def evaluate_dataset_qa(
         hz_median = float(1e6 / overall_med) if overall_med > 0 else 0.0
         dt_p99 = float(np.percentile(dt_cat, 99))
         dt_max = int(dt_cat.max())
-        frac_le_6500 = float(np.mean(dt_cat <= 6500))
-        drop_count = int(np.sum(dt_cat > 6500))
+        frac_le_thresh = float(np.mean(dt_cat <= dt_thresh_us))
+        drop_count = int(np.sum(dt_cat > dt_thresh_us))
     else:
-        hz_median, dt_p99, dt_max, frac_le_6500, drop_count = 0.0, 0.0, 0, 0.0, 0
+        hz_median, dt_p99, dt_max, frac_le_thresh, drop_count = 0.0, 0.0, 0, 0.0, 0
 
     failures: list[str] = []
     if non_finite_count > 0:
         failures.append(f"non_finite_count={non_finite_count}")
     if non_monotonic_count > 0:
         failures.append(f"non_monotonic_count={non_monotonic_count}")
-    if hz_median < 200.0:
-        failures.append(f"hz_median={hz_median:.2f} < 200.0 Hz")
-    if frac_le_6500 < 0.99:
-        failures.append(f"frac_dt_le_6500us={frac_le_6500:.4f} < 0.99")
-    if dt_max >= 15000:
-        failures.append(f"dt_us_max={dt_max} >= 15000 us")
+    if hz_median < min_hz:
+        failures.append(f"hz_median={hz_median:.2f} < {min_hz:.1f} Hz")
+    if frac_le_thresh < 0.99:
+        failures.append(f"frac_dt_le_{dt_thresh_us}us={frac_le_thresh:.4f} < 0.99")
+    if dt_max >= dt_max_lim:
+        failures.append(f"dt_us_max={dt_max} >= {dt_max_lim} us")
     if np.any(state_all == 4):
         failures.append("controller entered STOP state (state=4) during capture")
 
     qa_checks: dict[str, Any] = {
         "stream_finite": non_finite_count == 0,
         "stream_monotonic": non_monotonic_count == 0,
-        "hz_median_ge_200": hz_median >= 200.0,
-        "dt_le_6500us_frac": frac_le_6500,
+        hz_key: hz_median >= min_hz,
+        dt_key: frac_le_thresh,
         "dt_us_max": dt_max,
         "no_stop_state": not bool(np.any(state_all == 4)),
     }
     regime_metrics: dict[str, Any] = {}
 
-    if regime.startswith("static_"):
+    if ft_raw_all is not None and ft_ext_all is not None:
+        max_f_raw = float(np.max(np.abs(ft_raw_all[:, :3])))
+        max_t_raw = float(np.max(np.abs(ft_raw_all[:, 3:])))
+        within_range = max_f_raw < 400.0 and max_t_raw < 20.0
+        qa_checks["ft_within_range"] = within_range
+        regime_metrics["ft_raw_max_abs_force_n"] = max_f_raw
+        regime_metrics["ft_raw_max_abs_torque_nm"] = max_t_raw
+        if not within_range:
+            failures.append(
+                f"F/T sensor out of nominal range: max|F|={max_f_raw:.2f}N, max|T|={max_t_raw:.3f}Nm"
+            )
+
+    if regime.startswith("static_") or regime.startswith("ft_static_"):
         qd_abs_all = (
             np.concatenate([np.abs(qd_raw[s:e]).ravel() for s, e in seg_slices.values()])
             if seg_slices
@@ -221,6 +322,32 @@ def evaluate_dataset_qa(
                     )
             else:
                 regime_metrics["historical_s1_cross_check"] = {"available": False}
+
+        if regime == "ft_static_24poses":
+            full_ft_s1 = len(seg_summaries) == 24
+            qa_checks["ft_s1_full_24poses"] = full_ft_s1
+            if not full_ft_s1 and not allow_subset:
+                failures.append(
+                    f"FT S1 pose count {len(seg_summaries)} != 24 (subset smoke run cannot be promoted)"
+                )
+            if (
+                ft_raw_all is not None
+                and ft_ext_all is not None
+                and calib is not None
+                and len(seg_summaries) >= 6
+            ):
+                ft_id = _fit_ft_gravity_identification(
+                    cfg,
+                    calib,
+                    [np.asarray(item["q_mean_rad"], dtype=np.float64) for item in seg_summaries],
+                    [np.asarray(item["ft_raw_mean"], dtype=np.float64) for item in seg_summaries],
+                    [np.asarray(item["ft_ext_mean"], dtype=np.float64) for item in seg_summaries],
+                )
+                fit_ok = float(ft_id["force_fit_rmse_n"]) <= 1.0
+                qa_checks["ft_gravity_fit_rmse_le_1n"] = fit_ok
+                regime_metrics["ft_gravity_identification"] = ft_id
+                if not fit_ok:
+                    failures.append(f"F/T gravity force fit RMSE {ft_id['force_fit_rmse_n']:.4f} N > 1.0 N")
 
     elif regime.startswith("quasistatic_"):
         bases: list[str] = []
@@ -304,7 +431,7 @@ def evaluate_dataset_qa(
         qa_checks["sweep_fwd_rev_overlap_ok"] = overlap_ok_all
         regime_metrics["sweep_pairs"] = pair_metrics
 
-    elif regime.startswith("dynamic_"):
+    elif regime.startswith("dynamic_") or regime.startswith("ft_dynamic_"):
         target_q_active = bool(float(np.max(np.ptp(target_q, axis=0))) > 1e-3)
         regime_metrics["target_q_active"] = target_q_active
 
@@ -350,7 +477,7 @@ def evaluate_dataset_qa(
                     f"lag_comp={lag_err:.4f} (lim {lag_lim})"
                 )
 
-        if regime == "dynamic_d2_fourier":
+        if regime in ("dynamic_d2_fourier", "ft_dynamic_d2_fourier"):
             clk_all = (
                 np.asarray(arrays["host_mono_ns"], dtype=np.int64) if "host_mono_ns" in arrays else ts_all
             )
@@ -392,12 +519,12 @@ def evaluate_dataset_qa(
     qa_status = "PASS" if passed else "FAIL"
     sampling_stats = {
         "packet_bytes": 804,
-        "target_hz": 250,
+        "target_hz": int(target_hz),
         "frame_count": int(len(ts_all)),
         "actual_hz_median": hz_median,
         "dt_us_p99": dt_p99,
         "dt_us_max": dt_max,
-        "dt_le_6500us_frac": frac_le_6500,
+        dt_key: frac_le_thresh,
         "drop_count": drop_count,
     }
     regime_metrics["failures"] = failures

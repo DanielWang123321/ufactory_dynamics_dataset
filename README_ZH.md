@@ -4,7 +4,7 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-面向 UFACTORY 开发者与研究人员的五款裸法兰机械臂（`lite6`、`xarm5`、`xarm6`、`xarm7`、`uf850`）真机运动学标定与 ~`248.5 Hz` 动力学基准数据集。全库包含 **50 组通过离线数据质量校验的实测时序数据**（5 款机型 × 10 组激励轨迹，共 `619,784` 帧、约 `272 MB`），采用仿真器中立的 **Dataset Schema v1.0** 格式，可直接用于惯量与摩擦参数辨识、逆动力学评估及仿真与真机一致性校验（如 `ufactory_mujoco`、`ufactory_genesis`、Pinocchio、Isaac Lab、Drake 等）。
+面向 UFACTORY 开发者与研究人员的五款裸法兰机械臂（`lite6`、`xarm5`、`xarm6`、`xarm7`、`uf850`）真机运动学标定与 ~`248.5 Hz` 动力学基准数据集，以及 `xarm6` 挂载 `AI1500` 六维力矩传感器的 ~`198.4 Hz` 多负载参考数据。全库包含 **50 组裸法兰基准数据**（`datasets/`，`620,190` 帧、约 `271 MB`）与 **9 组六维力矩多负载数据**（`datasets_ft/`，`0kg / 1kg / 3kg`，`71,270` 帧、约 `71 MB`），统一采用仿真器中立的 **Dataset Schema v1.0** 格式，可直接用于惯量与摩擦辨识、六维力/力矩重力与动力学校验及仿真与真机一致性评估（如 `ufactory_mujoco`、`ufactory_genesis`、Pinocchio、Isaac Lab、Drake 等）。
 
 ---
 
@@ -53,24 +53,28 @@ q_j1 = cols["actual_q_J1_rad"]
 ```python
 from ufactory_dynamics_dataset.schema import load_dataset
 
-ds = load_dataset("datasets/xarm6_XI130504F56A14/dynamic_d2_fourier/high_20261118_022221")
+ds = load_dataset("datasets/xarm6_XI130505L56A01/dynamic_d2_fourier/high_20261119_085116")
 # 自动校验 Schema v1.0 完整性与 qa_status == "PASS"
 t_s = (ds.timestamp_us - ds.timestamp_us[0]) * 1e-6
 q, qd, qdd = ds.q, ds.qd_filt, ds.qdd_filt
 tau, current, cmd_q = ds.estimated_tau, ds.actual_current, ds.cmd_q
+
+# 读取六维力矩多负载数据时，可直接获取 (N, 6) 力/力矩矩阵 [Fx, Fy, Fz, Tx, Ty, Tz]
+ds_ft = load_dataset("datasets_ft/xarm6_XI130505L56A01_AI15000626001F/3kg/ft_static_24poses/ft_static_24poses_20261119_094310")
+ft_raw, ft_ext = ds_ft.ft_raw, ds_ft.ft_ext
 ```
 
 ---
 
 ## 2. 覆盖机型与单机运动学标定
 
-所有数据均在**无末端执行器（裸法兰）**状态下采集。采集前已在真机控制器上核验配置：`tcp_load = [0.0, [0.0, 0.0, 0.0]]`、`gravity_direction = [0.0, 0.0, -1.0]`、`report_tau_or_i = 0`、`is_simulation_robot = false`：
+`datasets/` 下全部 50 组基准数据均在**无末端执行器（裸法兰）**状态下采集。采集前已在真机控制器上核验配置：`tcp_load = [0.0, [0.0, 0.0, 0.0]]`、`gravity_direction = [0.0, 0.0, -1.0]`、`report_tau_or_i = 0`、`is_simulation_robot = false`：
 
 | 机型 | DOF | 变体标识 | 序列号 (`SN`) | 固件版本 | 单机运动学标定文件 | 标定与硬件说明 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `lite6` | 6 | `lite6` | `LI100609241B56` | `v2.8.2` | [`calibrations/lite6_kinematics_241B56.yaml`](calibrations/lite6_kinematics_241B56.yaml) | 导出的控制器单机运动学标定；腕部采用 18-bit 编码器（`DL1000`） |
 | `xarm5` | 5 | `xarm5_1305` | `XF130505D43A02` | `v2.8.2` | [`calibrations/xarm5_kinematics_D43A02.yaml`](calibrations/xarm5_kinematics_D43A02.yaml) | 基于 POE 旋量重建的单机运动学标定（规避 `J2/J3/J4` 平行轴 DH 退化） |
-| `xarm6` | 6 | `xarm6_1305` | `XI130504F56A14` | `v2.8.0` | [`calibrations/xarm6_kinematics_F56A14.yaml`](calibrations/xarm6_kinematics_F56A14.yaml) | 导出的控制器单机运动学标定 |
+| `xarm6` | 6 | `xarm6_1305` | `XI130505L56A01` | `v2.8.2` | [`calibrations/xarm6_kinematics_L56A01.yaml`](calibrations/xarm6_kinematics_L56A01.yaml) | 导出的控制器单机运动学标定（同时用于 `AI1500` 六维力矩多负载基准采集） |
 | `xarm7` | 7 | `xarm7_1305` | `XS130502F56A0C` | `v2.8.2` | [`calibrations/xarm7_kinematics_F56A0C.yaml`](calibrations/xarm7_kinematics_F56A0C.yaml) | 导出的控制器单机运动学标定；7 轴冗余激励覆盖非零 `J3` 姿态 |
 | `uf850` | 6 | `uf850` | `FX851005F54B07` | `v2.8.100` | [`calibrations/uf850_kinematics_F54B07.yaml`](calibrations/uf850_kinematics_F54B07.yaml) | 导出的控制器单机运动学标定；保留原厂纯旋转 `tcp_offset=[0, 0, 0, 3.141593, -0.436332, 0]` |
 
@@ -91,11 +95,21 @@ $$\tau = \left(M(q) + \operatorname{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\do
 | `D1` | `dynamic_d1_ptp` | 3 (`low`/`med`/`high`) | `Mode 1`（`250 Hz` `set_servo_angle_j`），起止 $\dot{q}=\ddot{q}=0$ 的五次多项式点到点扫掠（速度档位见 [`configs/robots.yaml`](configs/robots.yaml)） | `'d1_seg{0..4}'` 与 `'d1_seg{0..4}_hold'` | 瞬态加减速惯量项 $(M(q)+\operatorname{diag}(I_a))\ddot{q}$ 与粘滞阻尼 |
 | `D2` | `dynamic_d2_fourier` | 3 (`low`/`med`/`high`) | `Mode 1`（`250 Hz` `set_servo_angle_j`），零边界约束 5 阶有限傅里叶周期激励（连续 3 周期 × `10 s`） | `'cycle_0'`–`'cycle_2'` | 惯量矩阵 $M(q)$、转子反射惯量 $I_a$、科氏/离心力 $C(q,\dot{q})\dot{q}$ 与线性阻尼 |
 
+### 六维力矩传感器（`AI1500`）多负载数据集（`datasets_ft/`，共 9 组）
+
+基于 `xarm6`（`SN=XI130505L56A01`，`v2.8.2`）直接锁紧 UFACTORY `AI1500` 六维力矩传感器（`SN=AI15000626001F`，`v1.1.1`，`0.600 kg`，高 `58.6 mm`、直径 `77.6 mm`，无转接板）采集。启用六维力矩传感器后，控制器 TCP `30000` 上报频率会从 ~`248.5 Hz` 降频至 ~**`198.4 Hz`**（`dt ≈ 5.04 ms`），因此所有 F/T `Mode 1` 轨迹统一以 `200 Hz`（`dt = 5 ms`）下发，并均按最严苛的 `3kg` 3D 碰撞包络完成离线预检（[`configs/ft_payloads.yaml`](configs/ft_payloads.yaml)）：
+
+| 负载档位 | 末端挂载配置 | 控制器 `tcp_load` `[kg, 法兰系质心 mm]` | 包含工况（`datasets_ft/INDEX.json`） | 24 姿态 3D 重力辨识（`m_eff`、`Δm`、力/力矩 RMSE） |
+| --- | --- | --- | --- | --- |
+| `0kg` | 仅 `AI1500` 传感器（`0.600 kg`） | `[0.600, [0, 0, 22.0]]` | `ft_static_24poses` + `ft_dynamic_d2_fourier`（`low`、`med`） | `0.1502 kg`（传感器敏感面下游质量），`0.0378 N` / `0.00109 N·m` |
+| `1kg` | `AI1500` + `1.000 kg` 钢质圆柱砝码（`h=26 mm, d=80 mm`） | `[1.600, [0, 0, 53.0]]` | `ft_static_24poses` + `ft_dynamic_d2_fourier`（`low`、`med`） | `1.1165 kg`（`Δm = 0.9663 kg`），`0.0801 N` / `0.00426 N·m` |
+| `3kg` | `AI1500` + `3.000 kg` 钢质圆柱砝码（`h=42 mm, d=110 mm`） | `[3.600, [0, 0, 70.0]]` | `ft_static_24poses` + `ft_dynamic_d2_fourier`（`low`、`med`） | `3.1690 kg`（`Δm = 3.0187 kg`），`0.2025 N` / `0.01303 N·m` |
+
 ---
 
 ## 4. 数据格式规范（Schema v1.0）
 
-全局索引 [`datasets/INDEX.json`](datasets/INDEX.json) 汇总了全部 50 组数据的相对路径、帧数、实测采样率与文件 SHA-256 校验值。每组数据目录 `datasets/<robot>_<SN>/<regime>/<run_id>/` 包含：
+全局索引 [`datasets/INDEX.json`](datasets/INDEX.json) 汇总了全部 50 组裸法兰基准数据，[`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) 汇总了全部 9 组六维力矩多负载数据（含相对路径、帧数、实测采样率与文件 SHA-256 校验值）。每组数据目录（`datasets/<robot>_<SN>/<regime>/<run_id>/` 或 `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`）包含：
 
 - **`manifest.json`**：元数据头（`robot_key`、`dof`、`serial_number`、`firmware`、`calibration_path` 与 `calibration_sha256`、`controller_config`、起止电机温度 `thermal_snapshot`、采样统计 `sampling_stats`、固件特性说明 `firmware_notes`、`qa_status`）。
 - **`summary.json`**：按 `segment_id` 聚合的统计量与分项质量评估指标。
@@ -105,7 +119,7 @@ $$\tau = \left(M(q) + \operatorname{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\do
 
 | 字段名 | 类型 / 单位 | 说明 |
 | --- | --- | --- |
-| `timestamp_us` | `int64` (μs) | 控制器硬件微秒时间戳（TCP `30000` `804 B` 实时帧主时钟，中位频率 `248.0–248.7 Hz`） |
+| `timestamp_us` | `int64` (μs) | 控制器硬件微秒时间戳（TCP `30000` `804 B` 实时帧主时钟：裸法兰 `248.1–248.7 Hz`，启用 `AI1500` 后 `198.3–198.4 Hz`） |
 | `host_mono_ns` | `int64` (ns) | 上位机单调接收时钟（与 `segment_id` 分段切分及 `Mode 1` 指令发送同源） |
 | `segment_id` | `str` | 有效工况段标识（如 `'0'`–`'19'`、`'s2_00'`–`'s2_29'`、`'J1_5deg_fwd'`、`'d1_seg0'`、`'cycle_0'`） |
 | `state`, `mode`, `cmd_num` | `int64` | 控制器运行状态、控制模式（`0` 位置模式 / `1` 关节伺服透传）与指令计数 |
@@ -115,6 +129,7 @@ $$\tau = \left(M(q) + \operatorname{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\do
 | `estimated_tau_J{i}_nm` | `float64` (N·m) | 控制器估算关节力矩 |
 | `qd_filt_J{i}_rad_s`, `qdd_filt_J{i}_rad_s2` | `float64` (rad/s, rad/s²) | 对 `actual_q` 按段等间隔重采样后，经 4 阶 `10 Hz` 零相位 Butterworth（`sosfiltfilt`）滤波与中心差分得到的**无相移**速度与加速度 |
 | `cmd_q_J{i}_rad`, `cmd_qd_J{i}_rad_s`, `cmd_qdd_J{i}_rad_s2` | `float64` (rad, rad/s, rad/s²) | `Mode 1`（`D1`/`D2`）上位机周期下发的解析位置、速度、加速度（仅 `Mode 1` 数据包含） |
+| `ft_raw_fx_n`..`ft_raw_tz_nm`, `ft_ext_fx_n`..`ft_ext_tz_nm` | `float64` (N, N·m) | TCP `30000` 字节偏移 `688..736` 解码的六维原始/滤波力与力矩（仅 `datasets_ft/` 数据包含；未做零偏归零且 `ft_mass_kg = 0`） |
 
 ---
 
@@ -122,11 +137,14 @@ $$\tau = \left(M(q) + \operatorname{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\do
 
 基于控制器实测特性（[`configs/firmware_semantics.json`](configs/firmware_semantics.json)）与五款机型实采分析，使用本数据集进行动力学建模或精度评估时请注意：
 
-1. **固件速度/加速度存在因果滤波滞后**：控制器实时输出的 `actual_qd` 与 `actual_qdd` 相对离线零相位结果分别滞后约 **`28.2 ms`** 与 **`36.3 ms`**。开展逆动力学回归或参数辨识时，**推荐使用零相位列 `qd_filt` 与 `qdd_filt`**，避免将滤波器相位滞后误拟合为虚假阻尼或惯量偏差。
+1. **固件速度/加速度存在因果滤波滞后**：控制器实时输出的 `actual_qd` 与 `actual_qdd` 相对离线零相位结果分别滞后约 **`28.2 ms`** 与 **`36–40 ms`**。开展逆动力学回归或参数辨识时，**推荐使用零相位列 `qd_filt` 与 `qdd_filt`**，避免将滤波器相位滞后误拟合为虚假阻尼或惯量偏差。
 2. **静态力矩死区与实测电流对比**：静态稳态持位期间，固件 `estimated_tau` 方差为 `0.0`（存在内部死区/锁存），而 `actual_current` 完整保留伺服电流纹波；分析静摩擦滞后或标定电流-力矩常数时，建议结合 `actual_current` 与准静态 `Q1/Q2` 正反向成对数据。
-3. **`Mode 1` 伺服平滑群延迟与规划加速度尖峰**：`D1/D2` 在 `250 Hz` `set_servo_angle_j` 透传下，控制器内部存在约 **`20–23` 帧（`80–92 ms`）**因果平滑群延迟，且对离散步进指令求导的 `target_qdd` 含阶跃尖峰；轨迹跟踪评估请使用 `cmd_q / cmd_qd / cmd_qdd`，动力学方程输入请使用 `actual_q` + `qd_filt / qdd_filt`。
+3. **`Mode 1` 伺服平滑群延迟与规划加速度尖峰**：`D1/D2`（`250 Hz`）与 `ft_dynamic_d2_fourier`（`200 Hz`）在 `set_servo_angle_j` 透传下，控制器内部存在约 **`80–92 ms`**（`250 Hz` 约 `20–23` 帧、`200 Hz` 约 `16–18` 帧）因果平滑群延迟，且对离散步进指令求导的 `target_qdd` 含阶跃尖峰；轨迹跟踪评估请使用 `cmd_q / cmd_qd / cmd_qdd`，动力学方程输入请使用 `actual_q` + `qd_filt / qdd_filt`。
 4. **`lite6` 腕部编码器低速量化**：`lite6` 腕部 18-bit 编码器（`DL1000`）在极低速下 `actual_qd` 最小量化台阶约为 `0.0034 rad/s`。
 5. **同源运动学对齐**：若分析涉及末端笛卡尔位姿或雅可比矩阵，请加载 `manifest.json` 中 `calibration_path` 指向的单机标定 YAML（其中 `uf850` 保留了原厂纯旋转 `tcp_offset`，全部机型的裸法兰负载质量均为 `0`）。
+6. **六维力矩传感器（`AI1500`）标定与固件语义**（[`configs/ft_firmware_semantics.json`](configs/ft_firmware_semantics.json)）：
+   - 启用 `AI1500` 后 TCP `30000` 由 ~`248.5 Hz` 降至 ~`198.4 Hz`。修改 `set_tcp_load` 会改变关节 `estimated_tau`（`0.6 kg` 变化 `2.39 N·m`），但不影响 `ft_raw_force` 与 `ft_ext_force`（`Δ < 0.01 N`）。
+   - `0kg / 1kg / 3kg` 三档 24 姿态 3D 重力与力矩独立辨识表明：`AI1500` 应变桥下游敏感端质量为 **`0.1502 kg`**（上游 `0.450 kg`），力矩测量原点位于 `+58.6 mm` 输出端面内侧 **`15.85 mm`** 处（即距 `link6` 法兰 **`+42.75 mm`**，`1kg` 与 `3kg` 独立推算一致性达 `0.05 mm`）。全套数据保留原始未归零读数（`ft_zero_wrench = 0`、`ft_mass_kg = 0`），便于仿真器直接校验原始六维力/力矩模型。
 
 ---
 
@@ -137,12 +155,13 @@ ufactory_dynamics_dataset/
 ├── README.md                       # 英文开发者文档（Dataset Schema v1.0 与使用指南）
 ├── README_ZH.md                    # 简体中文开发者文档
 ├── pyproject.toml                  # Python 包配置与 CLI 入口
-├── datasets/                       # 50 组通过质量校验的真机数据集（5 机 × 10 组）及 INDEX.json
+├── datasets/                       # 50 组通过质量校验的裸法兰数据集（5 机 × 10 组）及 INDEX.json
+├── datasets_ft/                    # 9 组通过质量校验的 200 Hz AI1500 六维力矩数据（xarm6, 0/1/3 kg）及 INDEX.json
 ├── calibrations/                   # 5 台真机单机运动学标定 YAML（Schema v1）
-├── configs/                        # 机型安全包络、S1 标准姿态与固件特性记录
-├── assets/                         # 离线轨迹碰撞预检用最小无视觉模型与碰撞网格
+├── configs/                        # 机型安全包络、F/T 负载配置、S1 标准姿态与固件特性记录
+├── assets/                         # 离线轨迹碰撞预检用最小无视觉模型与碰撞网格（含 AI1500 包络 STL）
 ├── ufactory_dynamics_dataset/      # Schema v1 加载器、TCP 30000 采集、安全校验与离线 QA 工具包
-└── tests/                          # 离线单元测试套件（20 项）
+└── tests/                          # 离线单元测试套件（24 项）
 ```
 
 ---
@@ -164,7 +183,8 @@ pytest tests -v
 | --- | --- | --- |
 | `dataset-index` | 校验 `datasets/` 下全部数据并重新生成 `datasets/INDEX.json` | 否 |
 | `dataset-qa <run_dir> [--promote]` | 对采集目录运行离线数据质量校验（加 `--promote` 可将通过校验的数据归档至 `datasets/`） | 否 |
-| `traj-preflight --robot all --regime all` | 离线关节限位、自碰撞、桌面净空与笛卡尔线速度预检 | 否 |
+| `traj-preflight --robot all --regime all [--ft]` | 离线关节限位、自碰撞、桌面净空与笛卡尔线速度预检（加 `--ft` 校验 `0/1/3 kg` 3D 工具包络） | 否 |
 | `calib-sync --robot <r> [--ip <ip>] [--verify-only \| --export]` | 从控制器导出单机运动学标定（`--export`），或核验序列号、校验和与正运动学（`--verify-only`） | 是 |
 | `rt-probe --robot <r> [--ip <ip>] --read-only` | 被动监听 TCP `30000` 实时流频率与时间抖动 | 是 |
-| `collect-static` / `collect-sweep` / `collect-dynamic` | 依次完成离线预检、控制器仿真预演（`sdk-sim`）、硬件状态核验与 `--confirm-real` 确认后执行 `S` / `Q` / `D` 采集 | 是 |
+| `collect-static` / `collect-sweep` / `collect-dynamic` | 依次完成离线预检、控制器仿真预演（`sdk-sim`）、硬件状态核验与 `--confirm-real` 确认后执行裸法兰 `S` / `Q` / `D` 采集 | 是 |
+| `collect-ft --robot xarm6 --payload <0kg\|1kg\|3kg> --regime all --confirm-real` | 结合 3D 负载碰撞包络预检与仿真预演，执行 `200 Hz` 六维力矩静态（24 姿态）与动态（`low`/`med`）采集 | 是 |

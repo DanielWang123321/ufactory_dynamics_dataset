@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at_utc": "2026-11-18T06:20:34.040606+00:00",
+  "generated_at_utc": "2026-11-19T09:46:12.523830+00:00",
   "total_runs": 50,
   "robots": {
     "lite6": {
@@ -33,10 +33,10 @@
     "xarm6": {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
-      "calibration_path": "calibrations/xarm6_kinematics_F56A14.yaml",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_path": "calibrations/xarm6_kinematics_L56A01.yaml",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "run_count": 10
     },
     "xarm7": {
@@ -1025,324 +1025,324 @@
     {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
       "regime": "dynamic_d1_ptp",
       "speed_tier": "high",
-      "run_id": "high_20261118_021058",
-      "path": "datasets/xarm6_XI130504F56A14/dynamic_d1_ptp/high_20261118_021058",
-      "frame_count": 2128,
-      "actual_hz_median": 248.20054604120128,
+      "run_id": "high_20261119_084829",
+      "path": "datasets/xarm6_XI130505L56A01/dynamic_d1_ptp/high_20261119_084829",
+      "frame_count": 2098,
+      "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
       "qa_status": "PASS",
       "program_sha256": "5ba84fa10ad4aa5c93bdc91ed9146de5a9dc4a8acf70d1813997c269751859d3",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "files": {
         "manifest.json": {
-          "sha256": "e3e4d2eb49e4a7b56d47956b6a49a91f5b8e1d983d2291bc8d61d6f59bd792bb",
-          "size_bytes": 2497
+          "sha256": "d45f615a4b938ac938eed9aaa2eb1b8056e035bffa1cdee63a8c26087ab1449e",
+          "size_bytes": 2438
         },
         "raw_timeseries.csv": {
-          "sha256": "1928e908163ba1caa625fb42fa907720a7a5750c0a27c8f57e83f9369c996ecb",
-          "size_bytes": 1686635
+          "sha256": "ccc53f8782e9414fbb829b8d53ad53a3bc9c7eba3cdbedcf029a8c7a11828939",
+          "size_bytes": 1660379
         },
         "raw_timeseries.npz": {
-          "sha256": "1a0695595ce489ca0f0db30329c40463dcf23817eee754f02e9632fd39adba77",
-          "size_bytes": 740209
+          "sha256": "5b847fafad1e4cb51a740876570e91c08ec56e5064cf4df9929292700fe364af",
+          "size_bytes": 735993
         },
         "summary.json": {
-          "sha256": "386ee27144d3234a28045a6453f572e189565b2258a4fbb96f64bf9a902a4443",
-          "size_bytes": 14440
+          "sha256": "47baff5acb0580d54774ef8c0a6cf3d173ec5fd94d00acc2b17b5528fb9ad434",
+          "size_bytes": 14678
         }
       }
     },
     {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
       "regime": "dynamic_d1_ptp",
       "speed_tier": "low",
-      "run_id": "low_20261118_020956",
-      "path": "datasets/xarm6_XI130504F56A14/dynamic_d1_ptp/low_20261118_020956",
-      "frame_count": 4103,
-      "actual_hz_median": 248.13895781637717,
+      "run_id": "low_20261119_084723",
+      "path": "datasets/xarm6_XI130505L56A01/dynamic_d1_ptp/low_20261119_084723",
+      "frame_count": 4081,
+      "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
       "qa_status": "PASS",
       "program_sha256": "1a5df96a62389f5ea3a509bf2685990b0df151eea8fdf18ab1fc884afb4b1eff",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "files": {
         "manifest.json": {
-          "sha256": "6b3f4efe690818419417564584fbc8902cb736298a0b323edd447a75987d140e",
-          "size_bytes": 2496
+          "sha256": "de0f7eb110f270dc55d68e88ec620473ffb8f5040f8fc140b7c9922feec3b0fa",
+          "size_bytes": 2436
         },
         "raw_timeseries.csv": {
-          "sha256": "e08f5a1445c03eacc8c1187d97eb7fa3f382daf2251f40929638dedc50129a95",
-          "size_bytes": 3414716
+          "sha256": "518b5b7745546fe9e781407a041959458b9eba72b48dc658056f95264651e49d",
+          "size_bytes": 3393163
         },
         "raw_timeseries.npz": {
-          "sha256": "0d3d7569a2b098e92f83097531bc3b949e27e6f2e64b602b3a07d68d5c759a74",
-          "size_bytes": 1461269
+          "sha256": "2f4f4fe33f903ace36d38af84d4880dbdbc8c0dc9af27754508da121caff40ed",
+          "size_bytes": 1457796
         },
         "summary.json": {
-          "sha256": "884a7fbf0bc91fd76fcda8af261bb1576aa072424c26f65e9c607c3a962db4e9",
-          "size_bytes": 14472
+          "sha256": "0e6d54b14aa6e162641373eb4dfd0324e25f37050e64893fa6454cdc693ae19b",
+          "size_bytes": 14704
         }
       }
     },
     {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
       "regime": "dynamic_d1_ptp",
       "speed_tier": "med",
-      "run_id": "med_20261118_021028",
-      "path": "datasets/xarm6_XI130504F56A14/dynamic_d1_ptp/med_20261118_021028",
-      "frame_count": 2432,
-      "actual_hz_median": 248.0466327669602,
+      "run_id": "med_20261119_084757",
+      "path": "datasets/xarm6_XI130505L56A01/dynamic_d1_ptp/med_20261119_084757",
+      "frame_count": 2403,
+      "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
       "qa_status": "PASS",
       "program_sha256": "103ddc2bd99a6bcfc34bd02f5d41c53b44eeb120506effdbb8b883b6687ae87e",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "files": {
         "manifest.json": {
-          "sha256": "2525c903c4fe5d23b232af1f025a3058a92e9c3ac7c4ad116af66b367355e795",
-          "size_bytes": 2493
+          "sha256": "9ddc4a1251eaf888d89cd8381c10e53e4bf0b7f4245805926f71530cec812b44",
+          "size_bytes": 2436
         },
         "raw_timeseries.csv": {
-          "sha256": "da93155e8fb9d8ec95e7b91b2a3c62709f2554edf46b1d5cd1800aae0cbde862",
-          "size_bytes": 1953754
+          "sha256": "9ca961004f6b4d218d6837705d3fbbc2580b4adc5e24e02244f86d42d5a6b794",
+          "size_bytes": 1928413
         },
         "raw_timeseries.npz": {
-          "sha256": "743a83176031d59f7da074ab43f0da92345594154eb2188b87043cf3874831e9",
-          "size_bytes": 853158
+          "sha256": "cf1c0364a52c0359f97f96055c39ce512cc0bef157717334687055e31b2e1899",
+          "size_bytes": 849015
         },
         "summary.json": {
-          "sha256": "29a15ce88fa2a0a4906fa2fbd7b40322de0b32dedc71b3ec3a7be78ded586cc6",
-          "size_bytes": 14455
+          "sha256": "192c7fda58b2e8900303e2fbac6b813af515a58dafd42d2af6dbc3511a96d3b4",
+          "size_bytes": 14723
         }
       }
     },
     {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
       "regime": "dynamic_d2_fourier",
       "speed_tier": "high",
-      "run_id": "high_20261118_022221",
-      "path": "datasets/xarm6_XI130504F56A14/dynamic_d2_fourier/high_20261118_022221",
-      "frame_count": 7400,
-      "actual_hz_median": 248.26216484607747,
+      "run_id": "high_20261119_085116",
+      "path": "datasets/xarm6_XI130505L56A01/dynamic_d2_fourier/high_20261119_085116",
+      "frame_count": 7424,
+      "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
       "qa_status": "PASS",
       "program_sha256": "29479a3c7d06b8dc4fdf589aadee14b9b8b1e4665d932b7c47c15e780bf5c748",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "files": {
         "manifest.json": {
-          "sha256": "5bc3a9d52b9edf3d5f85ae0dc33ce687ed08f9eda3e7fc48836cb0e8d00d3dbc",
-          "size_bytes": 2528
+          "sha256": "4989966404f15da1f4a98eb85c2a340ee021bf8cd88598042340eaa8a8a2344b",
+          "size_bytes": 2495
         },
         "raw_timeseries.csv": {
-          "sha256": "aa60ac7950048f25cb9974b4b87f479ec03b81891b3fba5049748f183a2cfe98",
-          "size_bytes": 6151904
+          "sha256": "f4b7fc29c397c97bf2328222b34a6978d5a5468f1386c0dbe4347a49fbc02186",
+          "size_bytes": 6154584
         },
         "raw_timeseries.npz": {
-          "sha256": "713c29a27dd54a4dd502ba226cf2343d7785d456db5b0864e4c36dee33d3c564",
-          "size_bytes": 2864856
+          "sha256": "568262c69692ae17d6af91448bc4f15078713ee37be0a3b1bbd235257827ee72",
+          "size_bytes": 2852425
         },
         "summary.json": {
-          "sha256": "8802e5082c9cac5aa3662aa2d2e9d50f4c8869d7534616275b5b7660c1f4463c",
-          "size_bytes": 5207
+          "sha256": "3e2f3fbe0082223823e83c8456efc9025a2c4d407fb5404646f0318370063999",
+          "size_bytes": 5240
         }
       }
     },
     {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
       "regime": "dynamic_d2_fourier",
       "speed_tier": "low",
-      "run_id": "low_20261118_022034",
-      "path": "datasets/xarm6_XI130504F56A14/dynamic_d2_fourier/low_20261118_022034",
-      "frame_count": 7400,
-      "actual_hz_median": 248.20054604120128,
+      "run_id": "low_20261119_084924",
+      "path": "datasets/xarm6_XI130505L56A01/dynamic_d2_fourier/low_20261119_084924",
+      "frame_count": 7425,
+      "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
       "qa_status": "PASS",
       "program_sha256": "90f12e8f5074865c4f1a2512c1076df3002568656182f51c5dcbaf26626aa7dc",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "files": {
         "manifest.json": {
-          "sha256": "f6dc60c820ca8087e85a4ed584665a68c85f63ad98c24336fa5643ad373aee93",
-          "size_bytes": 2524
+          "sha256": "0222a145d16d4d84ebf0dbf952aa302e83165ba09cad5e1ed492ce053943cbb1",
+          "size_bytes": 2492
         },
         "raw_timeseries.csv": {
-          "sha256": "2c92fda22fd5c82dde883d66a1430c461a95c685644a75b65793c510dcf55fbb",
-          "size_bytes": 6285788
+          "sha256": "7a83aed6cbba3f9bdbe20e65812f0ec9ca40b933ca533510583e1bc33bb82cf3",
+          "size_bytes": 6291337
         },
         "raw_timeseries.npz": {
-          "sha256": "9e5a53ca04bece273fe382611affd3f9d5c7cb8ed926ad2a6bec783711dcd5c6",
-          "size_bytes": 2810815
+          "sha256": "a005d58d3cdb911a6ba27dc3913b2f203ae821a6bf32d0c88d8b7baea5359ca7",
+          "size_bytes": 2813567
         },
         "summary.json": {
-          "sha256": "de567d737874ebb84a68ccc4ecaa4a202f50d3023c9a2d89fc900acb6a6f63ad",
-          "size_bytes": 5246
+          "sha256": "e9b36112ebfb1ee573924610d3dea807b00bc9748b96f21d62e9233b412fce29",
+          "size_bytes": 5220
         }
       }
     },
     {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
       "regime": "dynamic_d2_fourier",
       "speed_tier": "med",
-      "run_id": "med_20261118_022127",
-      "path": "datasets/xarm6_XI130504F56A14/dynamic_d2_fourier/med_20261118_022127",
-      "frame_count": 7403,
-      "actual_hz_median": 248.26216484607747,
+      "run_id": "med_20261119_085020",
+      "path": "datasets/xarm6_XI130505L56A01/dynamic_d2_fourier/med_20261119_085020",
+      "frame_count": 7424,
+      "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
       "qa_status": "PASS",
       "program_sha256": "8a4166c9f6c88ce0b6541959f1d9875a1083178a0fcc014d84f9043b9629b2ad",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "files": {
         "manifest.json": {
-          "sha256": "672ae751a52daa3186e92540f570fb3c31d603bde13c5bcf746fd0182fe0ef97",
-          "size_bytes": 2525
+          "sha256": "ca95d74dc5fc2a74495dc1be6685644335bd4f67d99eb85bd506069916876d26",
+          "size_bytes": 2493
         },
         "raw_timeseries.csv": {
-          "sha256": "bc0de0d7568b49ae6504c38124da56b1cee7b4cae0b41aa98065ae2178d980e6",
-          "size_bytes": 6163193
+          "sha256": "66e13c00daec602ed7b9e48dbf5931ecb3a17689f6f3ba2c89e90dad09fc1e96",
+          "size_bytes": 6164480
         },
         "raw_timeseries.npz": {
-          "sha256": "688e65124d65809b48f1613b42b4eb350d8c3452a0f0ccf5cb0ea36ff27c62b2",
-          "size_bytes": 2862182
+          "sha256": "565a0f7056900b50657769b50290215b02e420c9efab09efe2e2d77788eda330",
+          "size_bytes": 2846506
         },
         "summary.json": {
-          "sha256": "d8f8da8fc5d861dfd79613142c5d0724a1cb968d3652d179f25dc087e283fb84",
-          "size_bytes": 5250
+          "sha256": "48a51814e6f2bff974db3cfaf5e13b0ae251850381da3da9ccffc6895c802ab6",
+          "size_bytes": 5211
         }
       }
     },
     {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
       "regime": "quasistatic_q1",
       "speed_tier": "quasistatic_2_5_10deg",
-      "run_id": "quasistatic_q1_20261118_023057",
-      "path": "datasets/xarm6_XI130504F56A14/quasistatic_q1/quasistatic_q1_20261118_023057",
-      "frame_count": 45523,
+      "run_id": "quasistatic_q1_20261119_084527",
+      "path": "datasets/xarm6_XI130505L56A01/quasistatic_q1/quasistatic_q1_20261119_084527",
+      "frame_count": 45738,
       "actual_hz_median": 248.5089463220676,
       "storage_format": "npz",
       "qa_status": "PASS",
       "program_sha256": "4a3617420e8412b60baf6524db36deea1d969280e9343b08b62bff40d7746cf9",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "files": {
         "manifest.json": {
-          "sha256": "688c85917647a6809e94c514be859fe2b0a8830fb76deb46177d44ce09faf1dd",
-          "size_bytes": 2498
+          "sha256": "9e8b562751510e51cfa1676e6ec284527cbc1c527136756b9aacef4d3283dedd",
+          "size_bytes": 2465
         },
         "raw_timeseries.npz": {
-          "sha256": "0e5bf6e3949cee0c58d7427ae9b3b84b2ba4cabbb61a4d12d8128d4eecc1e3b7",
-          "size_bytes": 4205501
+          "sha256": "56fdb802a97a77fd8bab12304b8b2851bf57d3e333bf31aa2f3d5fda6ed87444",
+          "size_bytes": 4068256
         },
         "summary.json": {
-          "sha256": "d5c581c5b010b3bff053a82c2fa506bc10954ae3a51fc129bb58427c3c0e23ce",
-          "size_bytes": 57689
+          "sha256": "936cc87bb2c979bca8b1a11ea49f1704d2a66e5e488ff974628e44e57a3693c2",
+          "size_bytes": 57845
         }
       }
     },
     {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
       "regime": "quasistatic_q2",
       "speed_tier": "quasistatic_2_5_10deg",
-      "run_id": "quasistatic_q2_20261118_020853",
-      "path": "datasets/xarm6_XI130504F56A14/quasistatic_q2/quasistatic_q2_20261118_020853",
-      "frame_count": 10451,
-      "actual_hz_median": 248.26216484607747,
+      "run_id": "quasistatic_q2_20261119_084634",
+      "path": "datasets/xarm6_XI130505L56A01/quasistatic_q2/quasistatic_q2_20261119_084634",
+      "frame_count": 10486,
+      "actual_hz_median": 248.4472049689441,
       "storage_format": "csv",
       "qa_status": "PASS",
       "program_sha256": "e2c9ae7ed92a7bff4e58944b1a2b567350e42c5b2ae642fa0e702c116a48c72e",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "files": {
         "manifest.json": {
-          "sha256": "a17a806442244ac6805edbd73d344232ca0854aae58ff2be1bc0a6a8b9fea582",
-          "size_bytes": 2510
+          "sha256": "ecc58dd1ea1812dfc2a4186769001787a91e7457619105fda728564dd3cab021",
+          "size_bytes": 2465
         },
         "raw_timeseries.csv": {
-          "sha256": "43f6e118629567535f5ee534e22d981724c428ba72d39b6d3777703422675420",
-          "size_bytes": 7107014
+          "sha256": "31b9e0d1ee07eac0fce806e6d6bf8be87e3b98ca6d1e7335b1bce2ee190e28c0",
+          "size_bytes": 7116305
         },
         "summary.json": {
-          "sha256": "06c07ffe3db78c5b2496b88b6fa3bd67ecb4eabfd51f9ae3947d27ea6448b415",
-          "size_bytes": 10172
+          "sha256": "3a3d537679395e672f3572802e1fc6379783cb70fe7dc4c8ca143ecd6f978582",
+          "size_bytes": 10160
         }
       }
     },
     {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
       "regime": "static_s1_20poses",
       "speed_tier": "static_le40deg",
-      "run_id": "static_s1_20poses_20261118_020746",
-      "path": "datasets/xarm6_XI130504F56A14/static_s1_20poses/static_s1_20poses_20261118_020746",
-      "frame_count": 14802,
-      "actual_hz_median": 248.07740014884644,
+      "run_id": "static_s1_20poses_20261119_083650",
+      "path": "datasets/xarm6_XI130505L56A01/static_s1_20poses/static_s1_20poses_20261119_083650",
+      "frame_count": 14864,
+      "actual_hz_median": 248.38549428713364,
       "storage_format": "csv",
       "qa_status": "PASS",
       "program_sha256": "8554c0360c08208a836f9c25d0c36d40a25ccfc20399666fb12d617056f1ef4a",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "files": {
         "manifest.json": {
-          "sha256": "ffce2525dd4627b3ff2867899d9367474dedeb1f5dc726a5b3b1f653b6d8fba5",
-          "size_bytes": 2522
+          "sha256": "47da0bf6d8ef28e5155143f13f8a6b2edf92c7e394b801359ef0c7549e4ef45d",
+          "size_bytes": 2451
         },
         "raw_timeseries.csv": {
-          "sha256": "e4d7220dd6877c565c4fa706bbaa977f28e35d1f8b7244e70ac99fdf86d96eca",
-          "size_bytes": 8744383
+          "sha256": "ab0858e66dafd3887571e05cb2d284f7fa067796168f67ae3457cdeaf6118e57",
+          "size_bytes": 8546799
         },
         "summary.json": {
-          "sha256": "f2a9ea2ce15a1a3704c41645234dcea1e844b66d9542d176119b878c45b8400e",
-          "size_bytes": 27200
+          "sha256": "b2dc78b923bafda13c92cc1b243578b68ca8ba62b90d51b7ad2c1b43a02fcd7f",
+          "size_bytes": 27238
         }
       }
     },
     {
       "robot_name": "xarm6",
       "robot_key": "xarm6_1305",
-      "serial_number": "XI130504F56A14",
+      "serial_number": "XI130505L56A01",
       "dof": 6,
       "regime": "static_s2_grid",
       "speed_tier": "static_le40deg",
-      "run_id": "static_s2_grid_20261118_022631",
-      "path": "datasets/xarm6_XI130504F56A14/static_s2_grid/static_s2_grid_20261118_022631",
-      "frame_count": 22195,
-      "actual_hz_median": 248.20054604120128,
+      "run_id": "static_s2_grid_20261119_084100",
+      "path": "datasets/xarm6_XI130505L56A01/static_s2_grid/static_s2_grid_20261119_084100",
+      "frame_count": 22300,
+      "actual_hz_median": 248.4472049689441,
       "storage_format": "npz",
       "qa_status": "PASS",
       "program_sha256": "16a40b1102504882d8bc746f7e7fb223c76d3e5f486390dc861faaed94f4e2c0",
-      "calibration_sha256": "a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
       "files": {
         "manifest.json": {
-          "sha256": "6b2ecd3a3127373404925d4a365a58d13b892d6ca036b76ff8dc82364b8af839",
-          "size_bytes": 2423
+          "sha256": "19ee17c870df32e5596a5255e815ce024d1ea14661f15d2096fb3f736ffd5ae8",
+          "size_bytes": 2397
         },
         "raw_timeseries.npz": {
-          "sha256": "a563db381e151be94936c17016b6660f15f44e4cd07311c54f0a90c5582f6d42",
-          "size_bytes": 1794190
+          "sha256": "0137368a55d0a38879e5db4a8990866e1184e3c5c7ce14231666aaedac4f9b06",
+          "size_bytes": 1582578
         },
         "summary.json": {
-          "sha256": "a66f9df664354ed379a658390e0433d2f1b083196dd5095f636bbccd0d33ab3e",
-          "size_bytes": 40532
+          "sha256": "ae778d5af11af5d4b774b7c1dea7eb38cafc8320b53697ff8c5bc9034ee27f81",
+          "size_bytes": 40682
         }
       }
     },

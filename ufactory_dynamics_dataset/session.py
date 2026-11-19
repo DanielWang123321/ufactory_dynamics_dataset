@@ -12,9 +12,16 @@ from typing import Any
 
 import numpy as np
 
-from .calibration import KinematicsCalibration
+from .calibration import KinematicsCalibration, ToolEnvelopeSpec
 from .cleaning import align_cmd_stream, clean_and_differentiate
-from .config import CONFIGS_ROOT, REPO_ROOT, STAGING_ROOT, RobotConfig
+from .config import (
+    CONFIGS_ROOT,
+    DATASETS_FT_ROOT,
+    REPO_ROOT,
+    STAGING_FT_ROOT,
+    STAGING_ROOT,
+    RobotConfig,
+)
 from .qa import evaluate_dataset_qa, promote_staging_to_datasets
 from .rt30000 import RT30000Recorder, packets_to_arrays
 from .safety import (
@@ -25,12 +32,20 @@ from .safety import (
     emergency_stop,
     prime_servo_angle_j,
     read_err_warn_state,
+    read_ft_sensor_snapshot,
     run_gate0_check,
     run_gate1_preflight,
     run_gate2_sdk_sim,
     switch_controller_mode,
 )
-from .schema import DatasetManifest, LoadedDataset, build_columns_dict, make_run_id, save_dataset
+from .schema import (
+    DatasetManifest,
+    LoadedDataset,
+    build_columns_dict,
+    build_datasets_index,
+    make_run_id,
+    save_dataset,
+)
 from .trajectories import (
     MAX_STATIC_SWEEP_SPEED_RAD_S,
     DynamicTrajectoryPlan,
@@ -39,6 +54,7 @@ from .trajectories import (
 )
 
 FIRMWARE_SEMANTICS_PATH = CONFIGS_ROOT / "firmware_semantics.json"
+FT_FIRMWARE_SEMANTICS_PATH = CONFIGS_ROOT / "ft_firmware_semantics.json"
 
 
 def _git_sha() -> str | None:
@@ -106,22 +122,37 @@ def _move_mode0(
         recorder.check_healthy()
 
 
-def _return_home(arm: Any, dof: int) -> float:
-    home = [0.0] * dof
+def _move_to_rest_pose(
+    arm: Any,
+    dof: int,
+    target_q: Sequence[float],
+    *,
+    speed_rad_s: float | None = None,
+) -> float:
+    q_arr = np.asarray(target_q, dtype=np.float64).reshape(dof)
+    spd = (
+        float(speed_rad_s)
+        if speed_rad_s is not None
+        else min(math.radians(35.0), MAX_STATIC_SWEEP_SPEED_RAD_S)
+    )
     switch_controller_mode(arm, 0)
-    _move_mode0(arm, home, speed_rad_s=min(math.radians(35.0), MAX_STATIC_SWEEP_SPEED_RAD_S), acc_rad_s2=2.0)
+    _move_mode0(arm, q_arr.tolist(), speed_rad_s=spd, acc_rad_s2=1.8)
     time.sleep(0.5)
     assert_controller_healthy(arm)
     code, angles = arm.get_servo_angle(is_radian=True)
     if int(code) != 0:
-        raise RuntimeError(f"post-home get_servo_angle failed code={code}")
-    return float(np.max(np.abs(np.asarray(angles[:dof], dtype=np.float64))))
+        raise RuntimeError(f"post-rest get_servo_angle failed code={code}")
+    return float(np.max(np.abs(np.asarray(angles[:dof], dtype=np.float64) - q_arr)))
 
 
-def _load_firmware_notes() -> dict[str, Any]:
-    if FIRMWARE_SEMANTICS_PATH.is_file():
+def _return_home(arm: Any, dof: int) -> float:
+    return _move_to_rest_pose(arm, dof, [0.0] * dof)
+
+
+def _load_firmware_notes(path: Path = FIRMWARE_SEMANTICS_PATH) -> dict[str, Any]:
+    if path.is_file():
         try:
-            return json.loads(FIRMWARE_SEMANTICS_PATH.read_text(encoding="utf-8"))
+            return json.loads(path.read_text(encoding="utf-8"))
         except Exception:
             pass
     return {"probed": False}
@@ -139,10 +170,22 @@ def _finalize_and_promote(
     temp_start: list[float],
     temp_end: list[float],
     write_npz: bool,
+    target_hz: int = 250,
+    staging_dir: Path | None = None,
+    dest_dir: Path | None = None,
+    ft_sensor_info: dict[str, Any] | None = None,
+    payload_config: dict[str, Any] | None = None,
+    firmware_notes: dict[str, Any] | None = None,
 ) -> tuple[bool, Path]:
     cleaned = clean_and_differentiate(raw_arrays)
     cleaned["run_id"] = run_id  # passed temporarily for summary
-    passed, summary, sampling_stats = evaluate_dataset_qa(cfg, plan.regime, cleaned)
+    passed, summary, sampling_stats = evaluate_dataset_qa(
+        cfg,
+        plan.regime,
+        cleaned,
+        target_hz=target_hz,
+        calib=calib,
+    )
     cols = build_columns_dict(
         dof=cfg.dof,
         timestamp_us=cleaned["timestamp_us"],
@@ -164,6 +207,8 @@ def _finalize_and_promote(
         cmd_q=cleaned.get("cmd_q"),
         cmd_qd=cleaned.get("cmd_qd"),
         cmd_qdd=cleaned.get("cmd_qdd"),
+        ft_raw_force=cleaned.get("ft_raw_force"),
+        ft_ext_force=cleaned.get("ft_ext_force"),
     )
     manifest = DatasetManifest(
         schema_version="1.0",
@@ -183,18 +228,131 @@ def _finalize_and_promote(
         recipe_path=plan.recipe_path,
         program_sha256=plan.program_sha256,
         sampling_stats=sampling_stats,
-        firmware_notes=_load_firmware_notes(),
+        firmware_notes=firmware_notes if firmware_notes is not None else _load_firmware_notes(),
         qa_status=summary.qa_status,
         qa_checks=summary.qa_checks,
         git_sha=_git_sha(),
+        ft_sensor_info=ft_sensor_info,
+        payload_config=payload_config,
     )
-    staging_dir = STAGING_ROOT / f"{cfg.name}_{cfg.expected_sn}" / plan.regime / run_id
-    save_dataset(staging_dir, manifest, summary, cols, write_npz=write_npz)
+    out_staging = (
+        staging_dir
+        if staging_dir is not None
+        else STAGING_ROOT / f"{cfg.name}_{cfg.expected_sn}" / plan.regime / run_id
+    )
+    save_dataset(out_staging, manifest, summary, cols, write_npz=write_npz)
     if passed:
-        dest = cfg.dataset_root / plan.regime / run_id
-        final_dir = promote_staging_to_datasets(staging_dir, dest)
+        dest = dest_dir if dest_dir is not None else cfg.dataset_root / plan.regime / run_id
+        final_dir = promote_staging_to_datasets(out_staging, dest)
         return True, final_dir
-    return False, staging_dir
+    return False, out_staging
+
+
+def _execute_plan_with_recorder(
+    arm: Any,
+    cfg: RobotConfig,
+    plan: StaticPosePlan | SweepPlan | DynamicTrajectoryPlan,
+    rec: RT30000Recorder,
+) -> tuple[list[tuple[int, np.ndarray, np.ndarray, np.ndarray]], str, bool]:
+    cmd_log: list[tuple[int, np.ndarray, np.ndarray, np.ndarray]] = []
+    if isinstance(plan, StaticPosePlan):
+        for pose_name, q in plan.poses:
+            _move_mode0(
+                arm,
+                q,
+                speed_rad_s=plan.move_speed_rad_s,
+                acc_rad_s2=plan.move_acc_rad_s2,
+                recorder=rec,
+            )
+            time.sleep(plan.hold_wait_s)
+            rec.set_segment(pose_name)
+            time.sleep(plan.sample_duration_s)
+            rec.set_segment(None)
+        speed_tier = "static_24poses" if plan.regime.startswith("ft_") else "static_le40deg"
+        write_npz = False
+    elif isinstance(plan, SweepPlan):
+        for pair in plan.pairs:
+            _move_mode0(
+                arm, pair.q_low, speed_rad_s=plan.transition_speed_rad_s, acc_rad_s2=2.0, recorder=rec
+            )
+            time.sleep(0.5)
+            rec.set_segment(f"{pair.name}_fwd")
+            _move_mode0(
+                arm,
+                pair.q_high,
+                speed_rad_s=pair.speed_rad_s,
+                acc_rad_s2=pair.acc_rad_s2,
+                recorder=rec,
+            )
+            rec.set_segment(None)
+            time.sleep(0.5)
+            rec.set_segment(f"{pair.name}_rev")
+            _move_mode0(
+                arm,
+                pair.q_low,
+                speed_rad_s=pair.speed_rad_s,
+                acc_rad_s2=pair.acc_rad_s2,
+                recorder=rec,
+            )
+            rec.set_segment(None)
+        speed_tier = "quasistatic_2_5_10deg"
+        write_npz = False
+    else:
+        _move_mode0(
+            arm, plan.q_start, speed_rad_s=MAX_STATIC_SWEEP_SPEED_RAD_S, acc_rad_s2=2.0, recorder=rec
+        )
+        time.sleep(1.0)
+        latest = rec.latest()
+        if latest is None or float(np.max(np.abs(latest.actual_q[: cfg.dof] - plan.q_start))) > 0.005:
+            raise SafetyGateError("pre-dynamic start pose settle error > 0.005 rad")
+
+        switch_controller_mode(arm, 1)
+        prime_servo_angle_j(arm, plan.q_start.tolist())
+
+        dt = plan.dt_s
+        n_steps = int(round(plan.total_duration_s / dt))
+        t0 = time.perf_counter()
+        cur_seg: str | None = None
+        for step_i in range(n_steps + 1):
+            t_eval = min(plan.total_duration_s, step_i * dt)
+            q_cmd, qd_cmd, qdd_cmd, seg_name = plan.evaluate(t_eval)
+            if seg_name != cur_seg:
+                rec.set_segment(seg_name)
+                cur_seg = seg_name
+            send_ns = time.monotonic_ns()
+            code = int(
+                arm.set_servo_angle_j(
+                    angles=q_cmd.tolist(), speed=0, mvacc=0, mvtime=0, is_radian=True
+                )
+            )
+            err, warn, st = (
+                int(getattr(arm, "error_code", 0) or 0),
+                int(getattr(arm, "warn_code", 0) or 0),
+                int(getattr(arm, "state", 1) or 1),
+            )
+            if code != 0 or err != 0 or warn != 0 or st == 4:
+                rec.set_segment(None)
+                emergency_stop(arm)
+                raise RuntimeError(
+                    f"Mode 1 stream aborted at step={step_i}: "
+                    f"code={code}, err={err}, warn={warn}, state={st}"
+                )
+            rec.check_healthy()
+            cmd_log.append((send_ns, q_cmd, qd_cmd, qdd_cmd))
+
+            t_target = t0 + (step_i + 1) * dt
+            rem = t_target - time.perf_counter()
+            if rem > 0.0005:
+                time.sleep(rem - 0.0003)
+            while time.perf_counter() < t_target:
+                pass
+
+        rec.set_segment(None)
+        time.sleep(0.15)
+        switch_controller_mode(arm, 0)
+        speed_tier = plan.speed_tier
+        write_npz = True
+    return cmd_log, speed_tier, write_npz
 
 
 def run_acquisition_pipeline(
@@ -243,108 +401,10 @@ def run_acquisition_pipeline(
                 "is_simulation_robot": False,
             },
         }
-        cmd_log: list[tuple[int, np.ndarray, np.ndarray, np.ndarray]] = []
         switch_controller_mode(arm, 0)
 
         with RT30000Recorder(target_ip) as rec:
-            if isinstance(plan, StaticPosePlan):
-                for pose_name, q in plan.poses:
-                    _move_mode0(
-                        arm,
-                        q,
-                        speed_rad_s=plan.move_speed_rad_s,
-                        acc_rad_s2=plan.move_acc_rad_s2,
-                        recorder=rec,
-                    )
-                    time.sleep(plan.hold_wait_s)
-                    rec.set_segment(pose_name)
-                    time.sleep(plan.sample_duration_s)
-                    rec.set_segment(None)
-                speed_tier = "static_le40deg"
-                write_npz = False
-            elif isinstance(plan, SweepPlan):
-                for pair in plan.pairs:
-                    _move_mode0(
-                        arm, pair.q_low, speed_rad_s=plan.transition_speed_rad_s, acc_rad_s2=2.0, recorder=rec
-                    )
-                    time.sleep(0.5)
-                    rec.set_segment(f"{pair.name}_fwd")
-                    _move_mode0(
-                        arm,
-                        pair.q_high,
-                        speed_rad_s=pair.speed_rad_s,
-                        acc_rad_s2=pair.acc_rad_s2,
-                        recorder=rec,
-                    )
-                    rec.set_segment(None)
-                    time.sleep(0.5)
-                    rec.set_segment(f"{pair.name}_rev")
-                    _move_mode0(
-                        arm,
-                        pair.q_low,
-                        speed_rad_s=pair.speed_rad_s,
-                        acc_rad_s2=pair.acc_rad_s2,
-                        recorder=rec,
-                    )
-                    rec.set_segment(None)
-                speed_tier = "quasistatic_2_5_10deg"
-                write_npz = False
-            else:
-                _move_mode0(
-                    arm, plan.q_start, speed_rad_s=MAX_STATIC_SWEEP_SPEED_RAD_S, acc_rad_s2=2.0, recorder=rec
-                )
-                time.sleep(1.0)
-                latest = rec.latest()
-                if latest is None or float(np.max(np.abs(latest.actual_q[: cfg.dof] - plan.q_start))) > 0.005:
-                    raise SafetyGateError("pre-dynamic start pose settle error > 0.005 rad")
-
-                switch_controller_mode(arm, 1)
-                prime_servo_angle_j(arm, plan.q_start.tolist())
-
-                dt = plan.dt_s
-                n_steps = int(round(plan.total_duration_s / dt))
-                t0 = time.perf_counter()
-                cur_seg: str | None = None
-                for step_i in range(n_steps + 1):
-                    t_eval = min(plan.total_duration_s, step_i * dt)
-                    q_cmd, qd_cmd, qdd_cmd, seg_name = plan.evaluate(t_eval)
-                    if seg_name != cur_seg:
-                        rec.set_segment(seg_name)
-                        cur_seg = seg_name
-                    send_ns = time.monotonic_ns()
-                    code = int(
-                        arm.set_servo_angle_j(
-                            angles=q_cmd.tolist(), speed=0, mvacc=0, mvtime=0, is_radian=True
-                        )
-                    )
-                    err, warn, st = (
-                        int(getattr(arm, "error_code", 0) or 0),
-                        int(getattr(arm, "warn_code", 0) or 0),
-                        int(getattr(arm, "state", 1) or 1),
-                    )
-                    if code != 0 or err != 0 or warn != 0 or st == 4:
-                        rec.set_segment(None)
-                        emergency_stop(arm)
-                        raise RuntimeError(
-                            f"Mode 1 stream aborted at step={step_i}: "
-                            f"code={code}, err={err}, warn={warn}, state={st}"
-                        )
-                    rec.check_healthy()
-                    cmd_log.append((send_ns, q_cmd, qd_cmd, qdd_cmd))
-
-                    t_target = t0 + (step_i + 1) * dt
-                    rem = t_target - time.perf_counter()
-                    if rem > 0.0005:
-                        time.sleep(rem - 0.0003)
-                    while time.perf_counter() < t_target:
-                        pass
-
-                rec.set_segment(None)
-                time.sleep(0.15)
-                switch_controller_mode(arm, 0)
-                speed_tier = plan.speed_tier
-                write_npz = True
-
+            cmd_log, speed_tier, write_npz = _execute_plan_with_recorder(arm, cfg, plan, rec)
             records = rec.drain_records()
 
         home_err = _return_home(arm, cfg.dof)
@@ -522,6 +582,287 @@ def run_firmware_semantics_probe(
     }
     FIRMWARE_SEMANTICS_PATH.write_text(json.dumps(semantics, indent=2) + "\n", encoding="utf-8")
     return semantics
+
+
+def _ensure_ft_sensor_enabled(arm: Any, *, timeout_s: float = 2.5) -> dict[str, Any]:
+    """Ensure a healthy connected F/T sensor is enabled for 200 Hz reporting without clearing faults."""
+    ft_snap = read_ft_sensor_snapshot(arm)
+    ft_err = ft_snap["error_code"]
+    has_err = any(x != 0 for x in ft_err) if isinstance(ft_err, list) else int(ft_err) != 0
+    if has_err:
+        raise SafetyGateError(f"refusing to enable F/T sensor with active error={ft_err}")
+    started = bool(ft_snap["controller_ft_config"].get("ft_started", 0))
+    if ft_snap["enabled"] and started:
+        return ft_snap
+    code = int(arm.set_ft_sensor_enable(1))
+    if code != 0:
+        raise SafetyGateError(f"set_ft_sensor_enable(1) failed code={code}")
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        time.sleep(0.1)
+        ft_snap = read_ft_sensor_snapshot(arm)
+        if ft_snap["enabled"] and bool(ft_snap["controller_ft_config"].get("ft_started", 0)):
+            return ft_snap
+    raise SafetyGateError(f"timeout waiting for F/T sensor enable; last snapshot={ft_snap!r}")
+
+
+def _set_controller_tcp_load(
+    arm: Any,
+    mass_kg: float,
+    com_mm: Sequence[float],
+    *,
+    timeout_s: float = 2.5,
+) -> list[Any]:
+    """Configure RAM ``tcp_load`` and wait until controller state reports sync."""
+    switch_controller_mode(arm, 0)
+    code = int(arm.set_tcp_load(float(mass_kg), [float(x) for x in com_mm], wait=True))
+    if code != 0:
+        emergency_stop(arm)
+        raise SafetyGateError(f"set_tcp_load({mass_kg}, {list(com_mm)}) failed code={code}")
+    arm.set_state(0)
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        cur = getattr(arm, "tcp_load", None)
+        if isinstance(cur, (list, tuple)) and len(cur) >= 2:
+            com_diff = float(np.max(np.abs(np.asarray(cur[1], dtype=np.float64) - np.asarray(com_mm))))
+            if abs(float(cur[0]) - float(mass_kg)) <= 0.02 and com_diff <= 0.5:
+                return [float(cur[0]), [float(x) for x in cur[1]]]
+        time.sleep(0.05)
+    got_load = getattr(arm, "tcp_load", None)
+    raise SafetyGateError(
+        f"timeout waiting for tcp_load update to {[mass_kg, list(com_mm)]}; got {got_load!r}"
+    )
+
+
+def _sample_stationary_rt30000(ip: str, dof: int, duration_s: float = 0.8) -> dict[str, np.ndarray]:
+    with RT30000Recorder(ip) as rec:
+        rec.set_segment("stat_probe")
+        time.sleep(duration_s)
+        rec.set_segment(None)
+        records = rec.drain_records()
+    return packets_to_arrays(records, dof=dof, include_ft=True)
+
+
+def probe_ft_tcp_load_semantics(
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    spec_0kg: ToolEnvelopeSpec,
+    *,
+    ip: str | None = None,
+    confirm_real: bool = False,
+) -> dict[str, Any]:
+    """Stationary probe checking whether ``set_tcp_load`` changes ``estimated_tau`` or F/T streams."""
+    if not confirm_real:
+        raise SafetyGateError("--probe-semantics requires --confirm-real")
+    target_ip = ip or cfg.default_ip
+    arm = _connect_arm(target_ip)
+    try:
+        _rearm_if_clean_stop(arm, confirm_real=True)
+        assert_controller_healthy(arm)
+        sn = get_robot_sn_safe(arm, cfg, calib)
+        ft_info = read_ft_sensor_snapshot(arm)
+        tcp_before = list(getattr(arm, "tcp_load", [0.0, [0.0, 0.0, 0.0]]))
+
+        arr_before = _sample_stationary_rt30000(target_ip, cfg.dof, 0.8)
+        tcp_after = _set_controller_tcp_load(arm, spec_0kg.total_mass_kg, spec_0kg.total_com_flange_mm)
+        time.sleep(0.4)
+        arr_after = _sample_stationary_rt30000(target_ip, cfg.dof, 0.8)
+
+        tau_delta = np.abs(
+            arr_after["estimated_tau"].mean(axis=0) - arr_before["estimated_tau"].mean(axis=0)
+        )
+        cur_delta = np.abs(
+            arr_after["actual_current"].mean(axis=0) - arr_before["actual_current"].mean(axis=0)
+        )
+        ft_raw_delta = np.abs(
+            arr_after["ft_raw_force"].mean(axis=0) - arr_before["ft_raw_force"].mean(axis=0)
+        )
+        ft_ext_delta = np.abs(
+            arr_after["ft_ext_force"].mean(axis=0) - arr_before["ft_ext_force"].mean(axis=0)
+        )
+
+        notes = {
+            "probed": True,
+            "probed_robot": cfg.name,
+            "probed_sn": sn,
+            "ft_sensor_sn": ft_info["serial_number"],
+            "ft_sensor_firmware": ft_info["firmware_version"],
+            "firmware": str(getattr(arm, "version", "unknown")),
+            "tcp_load_before": [float(tcp_before[0]), [float(x) for x in tcp_before[1]]],
+            "tcp_load_after": tcp_after,
+            "rt30000_hz_before": float(1e6 / np.median(np.diff(arr_before["timestamp_us"]))),
+            "rt30000_hz_after": float(1e6 / np.median(np.diff(arr_after["timestamp_us"]))),
+            "estimated_tau_delta_per_joint_nm": np.round(tau_delta, 5).tolist(),
+            "max_abs_estimated_tau_delta_nm": float(np.max(tau_delta)),
+            "max_abs_actual_current_delta_a": float(np.max(cur_delta)),
+            "max_abs_ft_raw_delta_n": float(np.max(ft_raw_delta[:3])),
+            "max_abs_ft_ext_delta_n": float(np.max(ft_ext_delta[:3])),
+            "tcp_load_affects_estimated_tau": bool(np.max(tau_delta) > 0.05),
+            "tcp_load_affects_ft_raw": bool(np.max(ft_raw_delta) > 0.2),
+        }
+        FT_FIRMWARE_SEMANTICS_PATH.write_text(json.dumps(notes, indent=2) + "\n", encoding="utf-8")
+        return notes
+    finally:
+        arm.disconnect()
+
+
+def get_robot_sn_safe(arm: Any, cfg: RobotConfig, calib: KinematicsCalibration) -> str:
+    """Verify controller health and serial match before stationary parameter probe."""
+    from .calibration import CalibrationError, get_robot_sn
+
+    try:
+        sn = get_robot_sn(arm)
+    except CalibrationError as exc:
+        raise SafetyGateError(str(exc)) from exc
+    if sn != cfg.expected_sn or sn != calib.serial_number:
+        raise SafetyGateError(f"SN mismatch: hw={sn!r}, cfg={cfg.expected_sn!r}")
+    return sn
+
+
+def run_ft_acquisition_pipeline(
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    payload_spec: ToolEnvelopeSpec,
+    plan: StaticPosePlan | DynamicTrajectoryPlan,
+    *,
+    ip: str | None = None,
+    confirm_real: bool = False,
+    dry_run: bool = False,
+    require_tier_progression: bool = True,
+) -> dict[str, Any]:
+    """Execute collision-checked 200 Hz F/T sensor acquisition and park at safe vertical pose."""
+    target_ip = ip or cfg.default_ip
+    if dry_run:
+        pre = run_gate1_preflight(
+            cfg,
+            calib,
+            plan,
+            dt_s=payload_spec.servo_dt_s,
+            tool_envelope=payload_spec,
+            rest_pose_q=payload_spec.park_q_rad,
+        )
+        return {"dry_run": True, "payload": payload_spec.payload_id, "preflight": pre, "qa_passed": None}
+
+    if not confirm_real:
+        raise SafetyGateError("F/T physical acquisition refused: --confirm-real flag is required")
+
+    arm = _connect_arm(target_ip)
+    try:
+        _rearm_if_clean_stop(arm, confirm_real=confirm_real)
+        assert_controller_healthy(arm)
+        _set_controller_tcp_load(arm, payload_spec.total_mass_kg, payload_spec.total_com_flange_mm)
+        ft_info = _ensure_ft_sensor_enabled(arm)
+        exp_load = (payload_spec.total_mass_kg, payload_spec.total_com_flange_mm)
+        sensor_sn = ft_info["serial_number"] or payload_spec.sensor_model
+        unit_folder = f"{cfg.name}_{cfg.expected_sn}_{sensor_sn}"
+        regime_dest_root = DATASETS_FT_ROOT / unit_folder / payload_spec.payload_id / plan.regime
+
+        snap = run_gate0_check(arm, cfg, calib, expected_tcp_load=exp_load, require_ft_sensor=True)
+        pre = run_gate1_preflight(
+            cfg,
+            calib,
+            plan,
+            q_initial=snap.q_initial,
+            dt_s=payload_spec.servo_dt_s,
+            tool_envelope=payload_spec,
+            rest_pose_q=payload_spec.park_q_rad,
+        )
+        sim_rep = run_gate2_sdk_sim(
+            arm,
+            cfg,
+            calib,
+            plan,
+            preflight_report=pre,
+            expected_tcp_load=exp_load,
+            require_ft_sensor=True,
+        )
+        approval: MotionApproval = authorize_real_motion(
+            arm,
+            cfg,
+            calib,
+            plan,
+            confirm_real=confirm_real,
+            preflight_report=pre,
+            sdk_sim_report=sim_rep,
+            require_tier_progression=require_tier_progression,
+            regime_root=regime_dest_root,
+            expected_tcp_load=exp_load,
+            require_ft_sensor=True,
+        )
+
+        temp_start = _read_temperatures(arm, cfg.dof)
+        snap_dict = {
+            "firmware": snap.firmware,
+            "sdk_version": snap.sdk_version,
+            "controller_config": {
+                "tcp_load": snap.tcp_load,
+                "tcp_offset": snap.tcp_offset,
+                "gravity_direction": snap.gravity_direction,
+                "report_tau_or_i": snap.report_tau_or_i,
+                "is_simulation_robot": False,
+            },
+        }
+        switch_controller_mode(arm, 0)
+
+        with RT30000Recorder(target_ip) as rec:
+            cmd_log, speed_tier, write_npz = _execute_plan_with_recorder(arm, cfg, plan, rec)
+            records = rec.drain_records()
+
+        park_err = _move_to_rest_pose(
+            arm,
+            cfg.dof,
+            payload_spec.park_q_rad,
+            speed_rad_s=min(math.radians(30.0), MAX_STATIC_SWEEP_SPEED_RAD_S),
+        )
+        temp_end = _read_temperatures(arm, cfg.dof)
+        raw_arrays = packets_to_arrays(records, dof=cfg.dof, include_ft=True)
+        if cmd_log:
+            cmd_q, cmd_qd, cmd_qdd = align_cmd_stream(raw_arrays["host_mono_ns"], cmd_log, dof=cfg.dof)
+            raw_arrays["cmd_q"] = cmd_q
+            raw_arrays["cmd_qd"] = cmd_qd
+            raw_arrays["cmd_qdd"] = cmd_qdd
+
+        run_id = make_run_id(speed_tier if isinstance(plan, DynamicTrajectoryPlan) else plan.regime)
+        staging_dir = STAGING_FT_ROOT / unit_folder / payload_spec.payload_id / plan.regime / run_id
+        dest_dir = regime_dest_root / run_id
+        qa_passed, out_dir = _finalize_and_promote(
+            cfg,
+            snap_dict,
+            plan,
+            calib,
+            raw_arrays,
+            run_id=run_id,
+            speed_tier=speed_tier,
+            temp_start=temp_start,
+            temp_end=temp_end,
+            write_npz=write_npz,
+            target_hz=payload_spec.target_hz,
+            staging_dir=staging_dir,
+            dest_dir=dest_dir,
+            ft_sensor_info=ft_info,
+            payload_config=payload_spec.to_manifest_dict(),
+            firmware_notes=_load_firmware_notes(FT_FIRMWARE_SEMANTICS_PATH),
+        )
+        if qa_passed:
+            build_datasets_index(DATASETS_FT_ROOT)
+        err_f, warn_f, st_f = read_err_warn_state(arm)
+        return {
+            "approval_program_sha256": approval.program_sha256,
+            "payload": payload_spec.payload_id,
+            "preflight": pre,
+            "sdk_sim": sim_rep,
+            "qa_passed": qa_passed,
+            "dataset_dir": str(out_dir),
+            "park_err_rad": park_err,
+            "final_state": {
+                "err": err_f,
+                "warn": warn_f,
+                "state": st_f,
+                "sim": bool(arm.is_simulation_robot),
+            },
+        }
+    finally:
+        arm.disconnect()
 
 
 def load_saved_dataset(run_dir: str) -> LoadedDataset:

@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 import yaml
 
-from .calibration import ArmKinematicEnv, KinematicsCalibration
+from .calibration import ArmKinematicEnv, KinematicsCalibration, load_ft_payload_spec
 from .config import CONFIGS_ROOT, RobotConfig
 
 MAX_STATIC_SWEEP_SPEED_RAD_S = math.radians(40.0)
@@ -20,6 +20,7 @@ FOURIER_PERIOD_S = 10.0
 FOURIER_HARMONICS = 5
 FOURIER_CYCLES = 3
 DEFAULT_SERVO_DT_S = 0.004
+FT_SERVO_DT_S = 0.005
 
 
 def compute_program_sha256(payload: Any) -> str:
@@ -540,21 +541,29 @@ def _eval_fourier_arrays(
     return q, qd, qdd, qddd
 
 
-def build_d2_plan(
+def _synthesize_d2_fourier_plan(
     cfg: RobotConfig,
     calib: KinematicsCalibration,
     *,
+    env: ArmKinematicEnv,
+    regime: str,
+    recipe_path: str,
     speed_tier: str,
-    cycles: int = FOURIER_CYCLES,
+    cycles: int,
+    dt_s: float,
+    seed_base: int,
+    max_excursion_rad: float,
+    transition_start_q: np.ndarray | None = None,
 ) -> DynamicTrajectoryPlan:
-    """Build D2 5-harmonic conditioned Fourier periodic excitation trajectory."""
+    """Shared solver for 5-harmonic C2 periodic Fourier excitation plans."""
     tier = cfg.speed_tiers[speed_tier]
-    env = ArmKinematicEnv(cfg, calib)
     center = np.asarray(cfg.center_q_rad, dtype=np.float64)
+    if transition_start_q is not None and not _transition_safe(env, transition_start_q, center, steps=25):
+        raise RuntimeError(f"unsafe transition to dynamic start pose for {cfg.name} ({regime})")
     high_tier = cfg.speed_tiers["high"]
     period = FOURIER_PERIOD_S
     times_probe = np.linspace(0.0, period, 250, endpoint=False)
-    rng = np.random.default_rng(20261117 + cfg.dof * 100)
+    rng = np.random.default_rng(seed_base + cfg.dof * 100)
 
     best_score = -1.0
     best_ab: tuple[np.ndarray, np.ndarray] | None = None
@@ -568,15 +577,11 @@ def build_d2_plan(
         b4, b5 = _solve_fourier_b4_b5(b13)
         b_raw = np.column_stack([b13, b4, b5])
 
-        # Normalize per-joint so each axis shares balanced velocity magnitude
-        _, qd_raw, qdd_raw, qddd_raw = _eval_fourier_arrays(
-            np.zeros(cfg.dof), a_raw, b_raw, period, times_probe
-        )
+        _, qd_raw, _, _ = _eval_fourier_arrays(np.zeros(cfg.dof), a_raw, b_raw, period, times_probe)
         per_joint_scale = np.maximum(np.max(np.abs(qd_raw), axis=0), 1e-6)
         a_norm = a_raw / per_joint_scale[:, None]
         b_norm = b_raw / per_joint_scale[:, None]
 
-        # Test maximal amplitude at high tier to ensure unified shape across tiers
         q_u, qd_u, qdd_u, qddd_u = _eval_fourier_arrays(
             np.zeros(cfg.dof), a_norm, b_norm, period, times_probe
         )
@@ -584,9 +589,8 @@ def build_d2_plan(
             high_tier.max_vel_rad_s / float(np.max(np.abs(qd_u))),
             high_tier.max_acc_rad_s2 / float(np.max(np.abs(qdd_u))),
             cfg.jerk_limit_rad_s3 / float(np.max(np.abs(qddd_u))),
-            0.48 / float(np.max(np.abs(q_u))),  # keep within ±27.5 deg excursion around center
+            max_excursion_rad / float(np.max(np.abs(q_u))),
         )
-        # Verify pose limits & collision at high tier across coarse samples
         safe_scale = alpha_high
         for _shrink in range(6):
             q_cand = center[None, :] + safe_scale * q_u
@@ -596,7 +600,6 @@ def build_d2_plan(
         else:
             continue
 
-        # Excitation conditioning score on [qd, qdd] normalized columns
         feat = np.hstack(
             [qd_u / np.maximum(qd_u.std(axis=0), 1e-6), qdd_u / np.maximum(qdd_u.std(axis=0), 1e-6)]
         )
@@ -607,7 +610,7 @@ def build_d2_plan(
             best_ab = (a_norm, b_norm)
 
     if best_ab is None:
-        raise RuntimeError(f"failed to synthesize safe D2 Fourier excitation for {cfg.name}")
+        raise RuntimeError(f"failed to synthesize safe D2 Fourier excitation for {cfg.name} ({regime})")
 
     a_norm, b_norm = best_ab
     q_u, qd_u, qdd_u, qddd_u = _eval_fourier_arrays(np.zeros(cfg.dof), a_norm, b_norm, period, times_probe)
@@ -615,7 +618,7 @@ def build_d2_plan(
         tier.max_vel_rad_s / float(np.max(np.abs(qd_u))),
         tier.max_acc_rad_s2 / float(np.max(np.abs(qdd_u))),
         cfg.jerk_limit_rad_s3 / float(np.max(np.abs(qddd_u))),
-        0.48 / float(np.max(np.abs(q_u))),
+        max_excursion_rad / float(np.max(np.abs(q_u))),
     )
     for _ in range(8):
         q_cand = center[None, :] + alpha * q_u
@@ -634,23 +637,184 @@ def build_d2_plan(
     b_scaled = b_norm * alpha
     fc = FourierCoeffs(center_q=center, period_s=period, a=a_scaled, b=b_scaled, cycles=int(cycles))
     spec = {
-        "regime": "dynamic_d2_fourier",
+        "regime": regime,
         "robot": cfg.name,
         "speed_tier": speed_tier,
         "period_s": period,
         "cycles": int(cycles),
+        "dt_s": dt_s,
         "a": np.round(a_scaled, 8).tolist(),
         "b": np.round(b_scaled, 8).tolist(),
     }
+    if regime == "dynamic_d2_fourier":
+        spec.pop("dt_s", None)
     return DynamicTrajectoryPlan(
-        regime="dynamic_d2_fourier",
+        regime=regime,
         robot=cfg.name,
         speed_tier=speed_tier,
         total_duration_s=period * int(cycles),
-        dt_s=DEFAULT_SERVO_DT_S,
+        dt_s=float(dt_s),
         q_start=center.copy(),
         q_end=center.copy(),
         program_sha256=compute_program_sha256(spec),
-        recipe_path="configs/robots.yaml",
+        recipe_path=recipe_path,
         fourier=fc,
+    )
+
+
+def build_d2_plan(
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    *,
+    speed_tier: str,
+    cycles: int = FOURIER_CYCLES,
+) -> DynamicTrajectoryPlan:
+    """Build D2 5-harmonic conditioned Fourier periodic excitation trajectory."""
+    return _synthesize_d2_fourier_plan(
+        cfg,
+        calib,
+        env=ArmKinematicEnv(cfg, calib),
+        regime="dynamic_d2_fourier",
+        recipe_path="configs/robots.yaml",
+        speed_tier=speed_tier,
+        cycles=cycles,
+        dt_s=DEFAULT_SERVO_DT_S,
+        seed_base=20261117,
+        max_excursion_rad=0.48,
+    )
+
+
+def build_ft_static_plan(
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    *,
+    count: int = 24,
+    seed: int = 20261118,
+    pose_subset: Sequence[str] | None = None,
+) -> StaticPosePlan:
+    """Build 24-pose multi-orientation F/T plan cleared against the worst-case 3 kg payload envelope."""
+    if count < 6:
+        raise ValueError("build_ft_static_plan requires count >= 6")
+    worst_spec = load_ft_payload_spec("3kg", cfg.name)
+    worst_env = ArmKinematicEnv(cfg, calib, tool_envelope=worst_spec)
+    park_q = np.asarray(worst_spec.park_q_rad, dtype=np.float64)
+    if not worst_env.evaluate_pose(park_q, limit_margin_rad=0.05)["ok"]:
+        raise RuntimeError(f"unsafe F/T park pose for {cfg.name}")
+
+    rng = np.random.default_rng(seed)
+    lo = np.maximum(worst_env.q_lo + 0.15, -2.5)
+    hi = np.minimum(worst_env.q_hi - 0.15, 2.5)
+    pool_q: list[np.ndarray] = []
+    pool_g: list[np.ndarray] = []
+    world_g = np.array([0.0, 0.0, -1.0], dtype=np.float64)
+
+    for _ in range(25000):
+        q = rng.uniform(lo, hi)
+        if cfg.name == "xarm6":
+            q[1] = rng.uniform(-1.35, 0.25)
+            q[2] = rng.uniform(-2.10, -0.20)
+        res = worst_env.evaluate_pose(q, limit_margin_rad=0.12)
+        if not res["ok"]:
+            continue
+        rot = worst_env.data.site_xmat[worst_env.site_id].reshape(3, 3)
+        pool_q.append(q)
+        pool_g.append(rot.T @ world_g)
+
+    if len(pool_q) < count:
+        raise RuntimeError(f"failed to sample {count} safe F/T poses for {cfg.name} (got {len(pool_q)})")
+    g_pool = np.vstack(pool_g)
+
+    targets: list[tuple[str, np.ndarray]] = [
+        ("ft_p00_zp", np.array([0.0, 0.0, 1.0], dtype=np.float64)),
+        ("ft_p01_zn", np.array([0.0, 0.0, -1.0], dtype=np.float64)),
+        ("ft_p02_xp", np.array([1.0, 0.0, 0.0], dtype=np.float64)),
+        ("ft_p03_xn", np.array([-1.0, 0.0, 0.0], dtype=np.float64)),
+        ("ft_p04_yp", np.array([0.0, 1.0, 0.0], dtype=np.float64)),
+        ("ft_p05_yn", np.array([0.0, -1.0, 0.0], dtype=np.float64)),
+    ]
+    n_fib = count - 6
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    for i in range(n_fib):
+        y = 1.0 - (i + 0.5) * (2.0 / max(n_fib, 1))
+        r = math.sqrt(max(0.0, 1.0 - y * y))
+        theta = golden * i
+        vec = np.array([math.cos(theta) * r, y, math.sin(theta) * r], dtype=np.float64)
+        targets.append((f"ft_p{6 + i:02d}_fib{i:02d}", vec))
+
+    selected_full: list[tuple[str, np.ndarray]] = []
+    used: set[int] = set()
+    cur = park_q
+    for t_idx, (label, tgt) in enumerate(targets):
+        dots = g_pool @ tgt
+        order = np.argsort(-dots)
+        picked: tuple[int, np.ndarray] | None = None
+        for idx in order[:250]:
+            idx_i = int(idx)
+            if idx_i in used:
+                continue
+            cand = pool_q[idx_i]
+            if not _transition_safe(worst_env, cur, cand, steps=25):
+                continue
+            if t_idx == len(targets) - 1 and not _transition_safe(worst_env, cand, park_q, steps=25):
+                continue
+            picked = (idx_i, cand)
+            break
+        if picked is None:
+            raise RuntimeError(f"could not chain collision-free F/T pose {label} for {cfg.name}")
+        used.add(picked[0])
+        selected_full.append((label, picked[1]))
+        cur = picked[1]
+
+    if pose_subset is not None:
+        wanted = set(pose_subset)
+        selected = [(n, q) for n, q in selected_full if n in wanted]
+        if len(selected) != len(wanted):
+            raise ValueError(f"unknown F/T pose id(s) in {sorted(wanted)}")
+    else:
+        selected = selected_full
+
+    move_speed = math.radians(30.0)
+    spec = {
+        "regime": "ft_static_24poses",
+        "robot": cfg.name,
+        "envelope": "3kg",
+        "poses": [[n, np.round(q, 8).tolist()] for n, q in selected],
+        "speed": move_speed,
+    }
+    return StaticPosePlan(
+        regime="ft_static_24poses",
+        robot=cfg.name,
+        poses=tuple(selected),
+        move_speed_rad_s=move_speed,
+        move_acc_rad_s2=1.5,
+        hold_wait_s=1.5,
+        sample_duration_s=2.5,
+        program_sha256=compute_program_sha256(spec),
+        recipe_path="configs/ft_payloads.yaml",
+    )
+
+
+def build_ft_d2_plan(
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    *,
+    speed_tier: str,
+    cycles: int = FOURIER_CYCLES,
+    dt_s: float = FT_SERVO_DT_S,
+) -> DynamicTrajectoryPlan:
+    """Build 200 Hz F/T Fourier periodic plan cleared against the worst-case 3 kg payload envelope."""
+    worst_spec = load_ft_payload_spec("3kg", cfg.name)
+    worst_env = ArmKinematicEnv(cfg, calib, tool_envelope=worst_spec)
+    return _synthesize_d2_fourier_plan(
+        cfg,
+        calib,
+        env=worst_env,
+        regime="ft_dynamic_d2_fourier",
+        recipe_path="configs/ft_payloads.yaml",
+        speed_tier=speed_tier,
+        cycles=cycles,
+        dt_s=dt_s,
+        seed_base=20261118,
+        max_excursion_rad=0.42,
+        transition_start_q=np.asarray(worst_spec.park_q_rad, dtype=np.float64),
     )

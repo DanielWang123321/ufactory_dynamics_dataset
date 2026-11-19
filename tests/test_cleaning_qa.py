@@ -123,7 +123,7 @@ def test_qa_and_schema_v1_roundtrip_and_forbidden_prefix(tmp_path: Path) -> None
         serial_number=cfg.expected_sn,
         firmware="v2.8.0",
         sdk_version="1.18.4",
-        calibration_path="calibrations/xarm6_kinematics_F56A14.yaml",
+        calibration_path="calibrations/xarm6_kinematics_L56A01.yaml",
         calibration_sha256=cfg.calibration_sha256,
         controller_config={"tcp_load": [0.0, [0.0, 0.0, 0.0]]},
         thermal_snapshot={"temp_start_c": [30.0] * 6, "temp_end_c": [31.0] * 6},
@@ -270,7 +270,7 @@ def test_build_datasets_index_validates_and_hashes_runs(tmp_path: Path) -> None:
         serial_number=cfg.expected_sn,
         firmware="v2.8.0",
         sdk_version="1.18.4",
-        calibration_path="calibrations/xarm6_kinematics_F56A14.yaml",
+        calibration_path="calibrations/xarm6_kinematics_L56A01.yaml",
         calibration_sha256=cfg.calibration_sha256,
         controller_config={"tcp_load": [0.0, [0.0, 0.0, 0.0]]},
         thermal_snapshot={"temp_start_c": [30.0] * 6, "temp_end_c": [31.0] * 6},
@@ -285,7 +285,7 @@ def test_build_datasets_index_validates_and_hashes_runs(tmp_path: Path) -> None:
         qa_checks=summary.qa_checks,
     )
     ds_root = tmp_path / "datasets"
-    run_ok = ds_root / "xarm6_XI130504F56A14" / "dynamic_d2_fourier" / "low_20261118_100000"
+    run_ok = ds_root / "xarm6_XI130505L56A01" / "dynamic_d2_fourier" / "low_20261118_100000"
     save_dataset(run_ok, manifest_pass, summary, cols, write_npz=True)
 
     index = build_datasets_index(ds_root)
@@ -299,7 +299,7 @@ def test_build_datasets_index_validates_and_hashes_runs(tmp_path: Path) -> None:
 
     # Putting a QA-FAIL run inside datasets_root must fail closed
     manifest_fail = DatasetManifest.from_dict({**manifest_pass.to_dict(), "qa_status": "FAIL"})
-    run_bad = ds_root / "xarm6_XI130504F56A14" / "dynamic_d2_fourier" / "bad_run"
+    run_bad = ds_root / "xarm6_XI130505L56A01" / "dynamic_d2_fourier" / "bad_run"
     save_dataset(run_bad, manifest_fail, summary, cols, write_npz=False)
     with pytest.raises(SchemaError, match="did not pass QA"):
         build_datasets_index(ds_root)

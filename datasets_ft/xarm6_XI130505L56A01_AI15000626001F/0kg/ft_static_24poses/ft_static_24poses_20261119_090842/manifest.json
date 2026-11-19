@@ -1,0 +1,189 @@
+{
+  "schema_version": "1.0",
+  "robot_key": "xarm6_1305",
+  "robot_name": "xarm6",
+  "dof": 6,
+  "serial_number": "XI130505L56A01",
+  "firmware": "6,6,XI1305,AC1310,v2.8.2",
+  "sdk_version": "1.18.4",
+  "calibration_path": "calibrations/xarm6_kinematics_L56A01.yaml",
+  "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+  "controller_config": {
+    "tcp_load": [
+      0.6,
+      [
+        0.0,
+        0.0,
+        22.0
+      ]
+    ],
+    "tcp_offset": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "gravity_direction": [
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "report_tau_or_i": 0,
+    "is_simulation_robot": false
+  },
+  "thermal_snapshot": {
+    "temp_start_c": [
+      31.0,
+      33.0,
+      36.0,
+      32.0,
+      36.0,
+      35.0
+    ],
+    "temp_end_c": [
+      31.0,
+      33.0,
+      36.0,
+      32.0,
+      36.0,
+      35.0
+    ]
+  },
+  "regime": "ft_static_24poses",
+  "run_id": "ft_static_24poses_20261119_090842",
+  "speed_tier": "static_24poses",
+  "recipe_path": "configs/ft_payloads.yaml",
+  "program_sha256": "01590cb5674a3b07cac84283b757c0f860008c63fd6bd377a121ca3042c075da",
+  "sampling_stats": {
+    "packet_bytes": 804,
+    "target_hz": 200,
+    "frame_count": 11880,
+    "actual_hz_median": 198.33399444664815,
+    "dt_us_p99": 6796.350000000002,
+    "dt_us_max": 6929,
+    "dt_le_8000us_frac": 1.0,
+    "drop_count": 0,
+    "storage_format": "csv"
+  },
+  "firmware_notes": {
+    "probed": true,
+    "probed_robot": "xarm6",
+    "probed_sn": "XI130505L56A01",
+    "ft_sensor_sn": "AI15000626001F",
+    "ft_sensor_firmware": "1.1.1",
+    "firmware": "6,6,XI1305,AC1310,v2.8.2",
+    "tcp_load_before": [
+      0.0,
+      [
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "tcp_load_after": [
+      0.6,
+      [
+        0.0,
+        0.0,
+        22.0
+      ]
+    ],
+    "rt30000_hz_before": 198.13750743015652,
+    "rt30000_hz_after": 198.4914648670107,
+    "estimated_tau_delta_per_joint_nm": [
+      0.0,
+      1.77944,
+      2.39146,
+      0.00103,
+      0.44734,
+      0.0
+    ],
+    "max_abs_estimated_tau_delta_nm": 2.391460418701172,
+    "max_abs_actual_current_delta_a": 0.10069620182525509,
+    "max_abs_ft_raw_delta_n": 0.0065719836120363695,
+    "max_abs_ft_ext_delta_n": 0.006332596646079658,
+    "tcp_load_affects_estimated_tau": true,
+    "tcp_load_affects_ft_raw": false
+  },
+  "qa_status": "PASS",
+  "qa_checks": {
+    "stream_finite": true,
+    "stream_monotonic": true,
+    "hz_median_ge_190": true,
+    "dt_le_8000us_frac": 1.0,
+    "dt_us_max": 6929,
+    "no_stop_state": true,
+    "ft_within_range": true,
+    "static_settled_ok": true,
+    "ft_s1_full_24poses": true,
+    "ft_gravity_fit_rmse_le_1n": true
+  },
+  "created_at_utc": "2026-11-19T09:08:42.177111+00:00",
+  "git_sha": "3064c68",
+  "ft_sensor_info": {
+    "enabled": true,
+    "serial_number": "AI15000626001F",
+    "firmware_version": "1.1.1",
+    "mode": 0,
+    "error_code": 0,
+    "controller_ft_config": {
+      "ft_app_status": 0,
+      "ft_started": 1,
+      "ft_type": 0,
+      "ft_id": 8,
+      "ft_freq_hz": 1000,
+      "ft_mass_kg": 0.0,
+      "ft_dir_bias": 0.0,
+      "ft_centroid_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ft_zero_wrench": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "payload_config": {
+    "payload_id": "0kg",
+    "description": "Bare AI1500 sensor (no external weight, direct flange mount)",
+    "sensor_model": "ai1500",
+    "sensor_mass_kg": 0.6,
+    "sensor_length_m": 0.0586,
+    "external_mass_kg": 0.0,
+    "payload_height_m": 0.0,
+    "payload_diameter_m": 0.0,
+    "com_sensor_output_mm": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "total_flange_mass_kg": 0.6,
+    "total_flange_com_mm": [
+      0.0,
+      0.0,
+      22.0
+    ],
+    "radial_pad_m": 0.005,
+    "axial_pad_m": 0.005,
+    "min_self_distance_m": 0.025,
+    "min_floor_distance_m": 0.08,
+    "park_q_deg": [
+      0.0,
+      -35.0,
+      -45.0,
+      0.0,
+      80.0,
+      0.0
+    ],
+    "target_hz": 200,
+    "servo_dt_s": 0.005
+  }
+}

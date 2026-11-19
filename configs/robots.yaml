@@ -38,10 +38,10 @@ robots:
   xarm6:
     dof: 6
     variant_key: xarm6_1305
-    default_ip: 192.168.1.65
-    expected_sn: XI130504F56A14
-    calibration_file: calibrations/xarm6_kinematics_F56A14.yaml
-    calibration_sha256: a1c263fd8c54b5a3bc1d81a72d246d52e76140d98f79d0c80f9ccf407155857a
+    default_ip: 192.168.1.60
+    expected_sn: XI130505L56A01
+    calibration_file: calibrations/xarm6_kinematics_L56A01.yaml
+    calibration_sha256: 374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9
     calibration_mode: port502
     effort_limits_nm:
     - 179.4445

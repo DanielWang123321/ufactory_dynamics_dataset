@@ -18,6 +18,22 @@ from .config import DATASETS_ROOT, REPO_ROOT
 SCHEMA_VERSION = "1.0"
 FORBIDDEN_PREFIXES = ("mujoco_", "genesis_")
 VALID_QA_STATUSES = frozenset({"PASS", "FAIL"})
+FT_RAW_COLS = (
+    "ft_raw_fx_n",
+    "ft_raw_fy_n",
+    "ft_raw_fz_n",
+    "ft_raw_tx_nm",
+    "ft_raw_ty_nm",
+    "ft_raw_tz_nm",
+)
+FT_EXT_COLS = (
+    "ft_ext_fx_n",
+    "ft_ext_fy_n",
+    "ft_ext_fz_n",
+    "ft_ext_tx_nm",
+    "ft_ext_ty_nm",
+    "ft_ext_tz_nm",
+)
 
 
 class SchemaError(ValueError):
@@ -41,7 +57,7 @@ def assert_no_forbidden_keys(obj: Any, *, context: str = "") -> None:
             raise SchemaError(f"{context}: forbidden simulator-coupled identifier {obj!r}")
 
 
-def expected_columns(dof: int, *, include_cmd: bool = False) -> list[str]:
+def expected_columns(dof: int, *, include_cmd: bool = False, include_ft: bool = False) -> list[str]:
     """Return canonical Schema v1 column names in fixed deterministic order."""
     cols = ["timestamp_us", "host_mono_ns", "segment_id", "state", "mode", "cmd_num"]
     groups = [
@@ -67,6 +83,9 @@ def expected_columns(dof: int, *, include_cmd: bool = False) -> list[str]:
     for prefix, unit in groups:
         for i in range(1, dof + 1):
             cols.append(f"{prefix}_J{i}_{unit}")
+    if include_ft:
+        cols.extend(FT_RAW_COLS)
+        cols.extend(FT_EXT_COLS)
     return cols
 
 
@@ -105,9 +124,15 @@ class DatasetManifest:
     qa_checks: dict[str, Any] = field(default_factory=dict)
     created_at_utc: str = field(default_factory=utc_now_iso)
     git_sha: str | None = None
+    ft_sensor_info: dict[str, Any] | None = None
+    payload_config: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
+        if payload.get("ft_sensor_info") is None:
+            payload.pop("ft_sensor_info", None)
+        if payload.get("payload_config") is None:
+            payload.pop("payload_config", None)
         assert_no_forbidden_keys(payload, context="manifest")
         return payload
 
@@ -142,6 +167,8 @@ class DatasetManifest:
             qa_checks=dict(raw.get("qa_checks", {})),
             created_at_utc=str(raw.get("created_at_utc", "")),
             git_sha=raw.get("git_sha"),
+            ft_sensor_info=dict(raw["ft_sensor_info"]) if raw.get("ft_sensor_info") is not None else None,
+            payload_config=dict(raw["payload_config"]) if raw.get("payload_config") is not None else None,
         )
 
 
@@ -281,11 +308,24 @@ class LoadedDataset:
     def cmd_qdd(self) -> np.ndarray | None:
         return self._stack("cmd_qdd", "rad_s2")
 
+    @property
+    def ft_raw(self) -> np.ndarray | None:
+        if FT_RAW_COLS[0] not in self.columns:
+            return None
+        return np.column_stack([self.columns[col] for col in FT_RAW_COLS])
+
+    @property
+    def ft_ext(self) -> np.ndarray | None:
+        if FT_EXT_COLS[0] not in self.columns:
+            return None
+        return np.column_stack([self.columns[col] for col in FT_EXT_COLS])
+
 
 def _validate_columns_dict(columns: Mapping[str, np.ndarray], dof: int) -> list[str]:
     assert_no_forbidden_keys(list(columns.keys()), context="columns")
     has_cmd = any(k.startswith("cmd_q_J1_") for k in columns)
-    req = expected_columns(dof, include_cmd=has_cmd)
+    has_ft = FT_RAW_COLS[0] in columns
+    req = expected_columns(dof, include_cmd=has_cmd, include_ft=has_ft)
     missing = [c for c in req if c not in columns]
     if missing:
         raise SchemaError(f"missing required Schema v1 columns: {missing[:6]}")
@@ -440,6 +480,8 @@ def build_columns_dict(
     cmd_q: np.ndarray | None = None,
     cmd_qd: np.ndarray | None = None,
     cmd_qdd: np.ndarray | None = None,
+    ft_raw_force: np.ndarray | None = None,
+    ft_ext_force: np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
     """Assemble Schema v1 column dictionary from aligned arrays."""
     cols: dict[str, np.ndarray] = {
@@ -476,6 +518,16 @@ def build_columns_dict(
             raise SchemaError(f"{prefix} expected shape (N, {dof}), got {arr.shape}")
         for idx in range(dof):
             cols[f"{prefix}_J{idx + 1}_{unit}"] = arr[:, idx]
+    if ft_raw_force is not None and ft_ext_force is not None:
+        for label, ft_mat, ft_cols in (
+            ("ft_raw_force", ft_raw_force, FT_RAW_COLS),
+            ("ft_ext_force", ft_ext_force, FT_EXT_COLS),
+        ):
+            arr = np.asarray(ft_mat, dtype=np.float64)
+            if arr.ndim != 2 or arr.shape[1] != 6:
+                raise SchemaError(f"{label} expected shape (N, 6), got {arr.shape}")
+            for idx, cname in enumerate(ft_cols):
+                cols[cname] = arr[:, idx]
     return cols
 
 
@@ -488,12 +540,13 @@ def build_datasets_index(datasets_root: Path | None = None) -> dict[str, Any]:
     anchor = repo_resolved if root_resolved.is_relative_to(repo_resolved) else root_resolved.parent
 
     loaded_runs: list[LoadedDataset] = []
-    for manifest_path in sorted(root.glob("*/*/*/manifest.json")):
+    for manifest_path in sorted(root.rglob("manifest.json")):
         loaded_runs.append(load_dataset(manifest_path.parent, require_pass=True))
 
     loaded_runs.sort(
         key=lambda ds: (
             ds.manifest.robot_name,
+            (ds.manifest.payload_config or {}).get("payload_id", ""),
             ds.manifest.regime,
             ds.manifest.speed_tier,
             ds.manifest.run_id,
@@ -525,25 +578,28 @@ def build_datasets_index(datasets_root: Path | None = None) -> dict[str, Any]:
         )
         rob_entry["run_count"] += 1
 
-        runs_list.append(
-            {
-                "robot_name": m.robot_name,
-                "robot_key": m.robot_key,
-                "serial_number": m.serial_number,
-                "dof": m.dof,
-                "regime": m.regime,
-                "speed_tier": m.speed_tier,
-                "run_id": m.run_id,
-                "path": str(ds.run_dir.resolve().relative_to(anchor)),
-                "frame_count": int(len(ds.timestamp_us)),
-                "actual_hz_median": float(m.sampling_stats.get("actual_hz_median", 0.0)),
-                "storage_format": str(m.sampling_stats.get("storage_format", "")),
-                "qa_status": m.qa_status,
-                "program_sha256": m.program_sha256,
-                "calibration_sha256": m.calibration_sha256,
-                "files": files,
-            }
-        )
+        run_item: dict[str, Any] = {
+            "robot_name": m.robot_name,
+            "robot_key": m.robot_key,
+            "serial_number": m.serial_number,
+            "dof": m.dof,
+            "regime": m.regime,
+            "speed_tier": m.speed_tier,
+            "run_id": m.run_id,
+            "path": str(ds.run_dir.resolve().relative_to(anchor)),
+            "frame_count": int(len(ds.timestamp_us)),
+            "actual_hz_median": float(m.sampling_stats.get("actual_hz_median", 0.0)),
+            "storage_format": str(m.sampling_stats.get("storage_format", "")),
+            "qa_status": m.qa_status,
+            "program_sha256": m.program_sha256,
+            "calibration_sha256": m.calibration_sha256,
+            "files": files,
+        }
+        if m.payload_config and "payload_id" in m.payload_config:
+            run_item["payload_id"] = str(m.payload_config["payload_id"])
+        if m.ft_sensor_info and "serial_number" in m.ft_sensor_info:
+            run_item["ft_sensor_sn"] = str(m.ft_sensor_info["serial_number"])
+        runs_list.append(run_item)
 
     index_payload: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,

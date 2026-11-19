@@ -1,0 +1,330 @@
+{
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-11-19T09:46:13.175033+00:00",
+  "total_runs": 9,
+  "robots": {
+    "xarm6": {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "calibration_path": "calibrations/xarm6_kinematics_L56A01.yaml",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "run_count": 9
+    }
+  },
+  "runs": [
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "ft_dynamic_d2_fourier",
+      "speed_tier": "low",
+      "run_id": "low_20261119_090941",
+      "path": "datasets_ft/xarm6_XI130505L56A01_AI15000626001F/0kg/ft_dynamic_d2_fourier/low_20261119_090941",
+      "frame_count": 5938,
+      "actual_hz_median": 198.4126984126984,
+      "storage_format": "csv+npz",
+      "qa_status": "PASS",
+      "program_sha256": "7c8e3a0ae2a312b03be8d742b7b13cd65bc315df1f24ef6957d3f95f826b4d43",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "5f37e1d346ac9611c65cf5c1a4c9f315eecdd3d8f41d9b2de155be0c4857e11a",
+          "size_bytes": 4116
+        },
+        "raw_timeseries.csv": {
+          "sha256": "93298bf10984ea67666f9f5d84cc0f8eac2b3fc0f0e5f4e66014bc5d14e44d94",
+          "size_bytes": 5790778
+        },
+        "raw_timeseries.npz": {
+          "sha256": "63755a514e9479d1c954bb765512d4e52342d48fca908f6ee280bb7d94e245e5",
+          "size_bytes": 2508774
+        },
+        "summary.json": {
+          "sha256": "35092e82e5e9532e1faa697c08df1c440f9a9e73f7d02a5ec06cb18a83677e8e",
+          "size_bytes": 7001
+        }
+      },
+      "payload_id": "0kg",
+      "ft_sensor_sn": "AI15000626001F"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "ft_dynamic_d2_fourier",
+      "speed_tier": "med",
+      "run_id": "med_20261119_091041",
+      "path": "datasets_ft/xarm6_XI130505L56A01_AI15000626001F/0kg/ft_dynamic_d2_fourier/med_20261119_091041",
+      "frame_count": 5938,
+      "actual_hz_median": 198.37333862328904,
+      "storage_format": "csv+npz",
+      "qa_status": "PASS",
+      "program_sha256": "5d697f4b0fe49d4d01dc611c08bc5a4d49f53eed907a53623a832d0404b05e15",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "602adfa1e36e48b7e4524dd104405a91a74efde45024ef125cc397d4e12d767a",
+          "size_bytes": 4107
+        },
+        "raw_timeseries.csv": {
+          "sha256": "3f03f3efb57b8a8d0cd506b358991d598f2bc4c70de293d258e3c150b49a4a96",
+          "size_bytes": 5741028
+        },
+        "raw_timeseries.npz": {
+          "sha256": "3dec6696b6e3616522543bebd5c5798b4a0c7e986bba8e1b7c71383ebfa15129",
+          "size_bytes": 2518432
+        },
+        "summary.json": {
+          "sha256": "636e5f65953593ad63e1f05fc083b462aabf70a31f79c05c28a6994c3c7affb7",
+          "size_bytes": 7006
+        }
+      },
+      "payload_id": "0kg",
+      "ft_sensor_sn": "AI15000626001F"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "ft_static_24poses",
+      "speed_tier": "static_24poses",
+      "run_id": "ft_static_24poses_20261119_090842",
+      "path": "datasets_ft/xarm6_XI130505L56A01_AI15000626001F/0kg/ft_static_24poses/ft_static_24poses_20261119_090842",
+      "frame_count": 11880,
+      "actual_hz_median": 198.33399444664815,
+      "storage_format": "csv",
+      "qa_status": "PASS",
+      "program_sha256": "01590cb5674a3b07cac84283b757c0f860008c63fd6bd377a121ca3042c075da",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "33aa0dd68c7aab62d07711466abaefe699f1faa9adf370213662f288caa1afbb",
+          "size_bytes": 4107
+        },
+        "raw_timeseries.csv": {
+          "sha256": "d4108bedb3e3a7a7671e758fcb365b60b66cbb8157081c93cb95eb0965ac8dbe",
+          "size_bytes": 8311433
+        },
+        "summary.json": {
+          "sha256": "990f6af4e216bc951a95c28a96364e503fa986d0dbd712fa5e5907f3533f8317",
+          "size_bytes": 47519
+        }
+      },
+      "payload_id": "0kg",
+      "ft_sensor_sn": "AI15000626001F"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "ft_dynamic_d2_fourier",
+      "speed_tier": "low",
+      "run_id": "low_20261119_092642",
+      "path": "datasets_ft/xarm6_XI130505L56A01_AI15000626001F/1kg/ft_dynamic_d2_fourier/low_20261119_092642",
+      "frame_count": 5939,
+      "actual_hz_median": 198.37333862328904,
+      "storage_format": "csv+npz",
+      "qa_status": "PASS",
+      "program_sha256": "7c8e3a0ae2a312b03be8d742b7b13cd65bc315df1f24ef6957d3f95f826b4d43",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "7a2b2cbeeaa95e7abe4262c64881343bd2cd555e975fdbaecd46157b4079a1ec",
+          "size_bytes": 4137
+        },
+        "raw_timeseries.csv": {
+          "sha256": "c2490b1ece4813cc8da3ac2ece95f5a6500d504a820942b2ce43e92d4d771c51",
+          "size_bytes": 5759280
+        },
+        "raw_timeseries.npz": {
+          "sha256": "f700f49b6912b07b2724ca12555725d7dc3cd57c2ecc88ad6e0225cf2987830c",
+          "size_bytes": 2524397
+        },
+        "summary.json": {
+          "sha256": "61daf26a48ee88d133083f222b448547d4485ec82b9928ed90a1d0bcf796d00e",
+          "size_bytes": 7038
+        }
+      },
+      "payload_id": "1kg",
+      "ft_sensor_sn": "AI15000626001F"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "ft_dynamic_d2_fourier",
+      "speed_tier": "med",
+      "run_id": "med_20261119_092742",
+      "path": "datasets_ft/xarm6_XI130505L56A01_AI15000626001F/1kg/ft_dynamic_d2_fourier/med_20261119_092742",
+      "frame_count": 5939,
+      "actual_hz_median": 198.4126984126984,
+      "storage_format": "csv+npz",
+      "qa_status": "PASS",
+      "program_sha256": "5d697f4b0fe49d4d01dc611c08bc5a4d49f53eed907a53623a832d0404b05e15",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "dd527cee3a4f04fa1f796b420a7d8407d7f0a69416d2a99a455b7e98cb59d2fd",
+          "size_bytes": 4135
+        },
+        "raw_timeseries.csv": {
+          "sha256": "95b753e8feef6a82a0de79a4b42c1158d5e78a525d2304425e93c4352eb5aa69",
+          "size_bytes": 5709438
+        },
+        "raw_timeseries.npz": {
+          "sha256": "45c278b8340bcbda61a687158cb59622bd0f39aee2b6efb382363fad62cccb89",
+          "size_bytes": 2549027
+        },
+        "summary.json": {
+          "sha256": "77d731f10e9b8ac74dd06e5ae2c1d6507281ebc156de58e2c15a6f33014f81be",
+          "size_bytes": 7032
+        }
+      },
+      "payload_id": "1kg",
+      "ft_sensor_sn": "AI15000626001F"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "ft_static_24poses",
+      "speed_tier": "static_24poses",
+      "run_id": "ft_static_24poses_20261119_092543",
+      "path": "datasets_ft/xarm6_XI130505L56A01_AI15000626001F/1kg/ft_static_24poses/ft_static_24poses_20261119_092543",
+      "frame_count": 11883,
+      "actual_hz_median": 198.4126984126984,
+      "storage_format": "csv",
+      "qa_status": "PASS",
+      "program_sha256": "01590cb5674a3b07cac84283b757c0f860008c63fd6bd377a121ca3042c075da",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "a90e8395cfd0f1bc289fec138d23b9e937a0470a5434b645fe0200c61cc56444",
+          "size_bytes": 4115
+        },
+        "raw_timeseries.csv": {
+          "sha256": "0ea1eb5329dc12d7a02d62e2f30bc5cd491aa61bab0949bc1e5aa4823c58a3d2",
+          "size_bytes": 8272575
+        },
+        "summary.json": {
+          "sha256": "5e265207547a3d56d9b37cce48809ce1e88025efd174e7d9eaa385a5ad1c9c26",
+          "size_bytes": 47581
+        }
+      },
+      "payload_id": "1kg",
+      "ft_sensor_sn": "AI15000626001F"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "ft_dynamic_d2_fourier",
+      "speed_tier": "low",
+      "run_id": "low_20261119_094410",
+      "path": "datasets_ft/xarm6_XI130505L56A01_AI15000626001F/3kg/ft_dynamic_d2_fourier/low_20261119_094410",
+      "frame_count": 5938,
+      "actual_hz_median": 198.37333862328904,
+      "storage_format": "csv+npz",
+      "qa_status": "PASS",
+      "program_sha256": "7c8e3a0ae2a312b03be8d742b7b13cd65bc315df1f24ef6957d3f95f826b4d43",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "0001ad9938e999c70fe476ff23af39740bf1f17f2f4ffcfae141aa14cf291e17",
+          "size_bytes": 4137
+        },
+        "raw_timeseries.csv": {
+          "sha256": "8346df3213b6da1af47ec537ebf612b7f002836c0250badf41fddc9f4f14abc3",
+          "size_bytes": 5751284
+        },
+        "raw_timeseries.npz": {
+          "sha256": "b0c30ee9dd511184e0a6c0867e9d60220938594410a6fe710f493a2104f41dda",
+          "size_bytes": 2538865
+        },
+        "summary.json": {
+          "sha256": "563679ca84c61607fc47af5d0af34f8df9e0559d98f26874d66997097c196a4a",
+          "size_bytes": 7045
+        }
+      },
+      "payload_id": "3kg",
+      "ft_sensor_sn": "AI15000626001F"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "ft_dynamic_d2_fourier",
+      "speed_tier": "med",
+      "run_id": "med_20261119_094510",
+      "path": "datasets_ft/xarm6_XI130505L56A01_AI15000626001F/3kg/ft_dynamic_d2_fourier/med_20261119_094510",
+      "frame_count": 5938,
+      "actual_hz_median": 198.37333862328904,
+      "storage_format": "csv+npz",
+      "qa_status": "PASS",
+      "program_sha256": "5d697f4b0fe49d4d01dc611c08bc5a4d49f53eed907a53623a832d0404b05e15",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "417d249723631b960d4dbc33634bbf2cfad1ba9ccd5921ea9eb8297567915873",
+          "size_bytes": 4137
+        },
+        "raw_timeseries.csv": {
+          "sha256": "c62e5d3576ab0d57e416976993adc774ca9e88e43a61342944aa022dd7d997a4",
+          "size_bytes": 5704774
+        },
+        "raw_timeseries.npz": {
+          "sha256": "a185b491996cdbc219b28fd5e53d060125809a3ef656b405adbc04b011073291",
+          "size_bytes": 2552057
+        },
+        "summary.json": {
+          "sha256": "c39c9b3c6d537651a71c12d9db3a733412776ff2a9c8e4ef76b447d666d84a78",
+          "size_bytes": 7028
+        }
+      },
+      "payload_id": "3kg",
+      "ft_sensor_sn": "AI15000626001F"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "ft_static_24poses",
+      "speed_tier": "static_24poses",
+      "run_id": "ft_static_24poses_20261119_094310",
+      "path": "datasets_ft/xarm6_XI130505L56A01_AI15000626001F/3kg/ft_static_24poses/ft_static_24poses_20261119_094310",
+      "frame_count": 11877,
+      "actual_hz_median": 198.37333862328904,
+      "storage_format": "csv",
+      "qa_status": "PASS",
+      "program_sha256": "01590cb5674a3b07cac84283b757c0f860008c63fd6bd377a121ca3042c075da",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "a5abd72010b4304734bca8006046defc5d6d2ae3288621c9f641a97f8bca9e04",
+          "size_bytes": 4116
+        },
+        "raw_timeseries.csv": {
+          "sha256": "e86cc1c8bf07dadcccfee72c3b43716a7812f85553fe3d206aca07a409156013",
+          "size_bytes": 8173393
+        },
+        "summary.json": {
+          "sha256": "17445249f154accc6715d8538b0dc8a05b64c6e8f7115dd2505db54532c999ab",
+          "size_bytes": 47568
+        }
+      },
+      "payload_id": "3kg",
+      "ft_sensor_sn": "AI15000626001F"
+    }
+  ]
+}

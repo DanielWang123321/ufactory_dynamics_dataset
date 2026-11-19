@@ -1,0 +1,40 @@
+{
+  "probed": true,
+  "probed_robot": "xarm6",
+  "probed_sn": "XI130505L56A01",
+  "ft_sensor_sn": "AI15000626001F",
+  "ft_sensor_firmware": "1.1.1",
+  "firmware": "6,6,XI1305,AC1310,v2.8.2",
+  "tcp_load_before": [
+    0.0,
+    [
+      0.0,
+      0.0,
+      0.0
+    ]
+  ],
+  "tcp_load_after": [
+    0.6,
+    [
+      0.0,
+      0.0,
+      22.0
+    ]
+  ],
+  "rt30000_hz_before": 198.13750743015652,
+  "rt30000_hz_after": 198.4914648670107,
+  "estimated_tau_delta_per_joint_nm": [
+    0.0,
+    1.77944,
+    2.39146,
+    0.00103,
+    0.44734,
+    0.0
+  ],
+  "max_abs_estimated_tau_delta_nm": 2.391460418701172,
+  "max_abs_actual_current_delta_a": 0.10069620182525509,
+  "max_abs_ft_raw_delta_n": 0.0065719836120363695,
+  "max_abs_ft_ext_delta_n": 0.006332596646079658,
+  "tcp_load_affects_estimated_tau": true,
+  "tcp_load_affects_ft_raw": false
+}

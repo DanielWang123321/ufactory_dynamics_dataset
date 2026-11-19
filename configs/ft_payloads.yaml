@@ -1,0 +1,46 @@
+schema_version: 1
+sensor:
+  model: ai1500
+  mass_kg: 0.600
+  length_m: 0.0586
+  radius_m: 0.0388
+  com_flange_mm: [0.0, 0.0, 22.0]
+  collision_stl: assets/ft_sensor/collision/hull.stl
+  target_hz: 200
+  servo_dt_s: 0.005
+safety_envelope:
+  radial_pad_m: 0.005
+  axial_pad_m: 0.005
+  min_self_distance_m: 0.025
+  min_floor_distance_m: 0.080
+  park_q_deg:
+    xarm6: [0.0, -35.0, -45.0, 0.0, 80.0, 0.0]
+    uf850: [0.0, 25.0, -55.0, 0.0, -60.0, 0.0]
+payloads:
+  0kg:
+    payload_id: 0kg
+    description: Bare AI1500 sensor (no external weight, direct flange mount)
+    external_mass_kg: 0.000
+    cylinder_height_m: 0.000
+    cylinder_diameter_m: 0.000
+    com_sensor_output_mm: [0.0, 0.0, 0.0]
+    total_flange_mass_kg: 0.600
+    total_flange_com_mm: [0.0, 0.0, 22.0]
+  1kg:
+    payload_id: 1kg
+    description: Direct screw-mounted 1.0 kg cylinder (h=26mm, d=80mm, geometric center CoM)
+    external_mass_kg: 1.000
+    cylinder_height_m: 0.026
+    cylinder_diameter_m: 0.080
+    com_sensor_output_mm: [0.0, 0.0, 13.0]
+    total_flange_mass_kg: 1.600
+    total_flange_com_mm: [0.0, 0.0, 53.0]
+  3kg:
+    payload_id: 3kg
+    description: Direct screw-mounted 3.0 kg cylinder (h=42mm, d=110mm, geometric center CoM)
+    external_mass_kg: 3.000
+    cylinder_height_m: 0.042
+    cylinder_diameter_m: 0.110
+    com_sensor_output_mm: [0.0, 0.0, 21.0]
+    total_flange_mass_kg: 3.600
+    total_flange_com_mm: [0.0, 0.0, 70.0]

@@ -13,12 +13,15 @@ import yaml
 
 from .calibration import (
     export_kinematics_calibration,
+    load_ft_payload_spec,
+    load_ft_payload_specs,
     load_kinematics_calibration,
     verify_calibration_with_controller,
 )
 from .cleaning import clean_and_differentiate
 from .config import (
     CONFIGS_ROOT,
+    DATASETS_FT_ROOT,
     DATASETS_ROOT,
     ROBOT_NAMES,
     RobotConfig,
@@ -29,10 +32,18 @@ from .qa import evaluate_dataset_qa, promote_staging_to_datasets
 from .rt30000 import probe_rt30000
 from .safety import assert_controller_healthy, run_gate0_check, run_gate1_preflight
 from .schema import DatasetManifest, build_datasets_index, load_dataset, save_dataset
-from .session import _connect_arm, run_acquisition_pipeline, run_firmware_semantics_probe
+from .session import (
+    _connect_arm,
+    probe_ft_tcp_load_semantics,
+    run_acquisition_pipeline,
+    run_firmware_semantics_probe,
+    run_ft_acquisition_pipeline,
+)
 from .trajectories import (
     build_d1_plan,
     build_d2_plan,
+    build_ft_d2_plan,
+    build_ft_static_plan,
     build_q1_plan,
     build_q2_plan,
     build_s1_plan,
@@ -164,7 +175,46 @@ def cli_traj_preflight(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--robot", choices=(*ROBOT_NAMES, "all"), required=True)
     parser.add_argument("--regime", choices=("s1", "s2", "q1", "q2", "d1", "d2", "all"), default="all")
     parser.add_argument("--tier", choices=("low", "med", "high"), default="high")
+    parser.add_argument(
+        "--ft",
+        action="store_true",
+        help="run 3D collision preflight across all configured F/T payload envelopes (0kg, 1kg, 3kg)",
+    )
     args = parser.parse_args(argv)
+
+    if args.ft:
+        for rname in _selected_robots(args.robot):
+            cfg = load_robot_config(rname)
+            calib = load_kinematics_calibration(
+                cfg.calibration_file,
+                robot=cfg.name,
+                serial_number=cfg.expected_sn,
+                expected_sha256=cfg.calibration_sha256 or None,
+            )
+            specs = load_ft_payload_specs(cfg.name)
+            ft_plans = (
+                ("ft_static_24poses", "static_24poses", build_ft_static_plan(cfg, calib)),
+                ("ft_dynamic_d2_fourier", "low", build_ft_d2_plan(cfg, calib, speed_tier="low")),
+                ("ft_dynamic_d2_fourier", "med", build_ft_d2_plan(cfg, calib, speed_tier="med")),
+            )
+            for pid, spec in specs.items():
+                for reg, tier, plan in ft_plans:
+                    rep = run_gate1_preflight(
+                        cfg,
+                        calib,
+                        plan,
+                        dt_s=spec.servo_dt_s,
+                        tool_envelope=spec,
+                        rest_pose_q=spec.park_q_rad,
+                    )
+                    print(
+                        f"[FT PREFLIGHT PASS] {cfg.name} [{pid}] {reg}({tier}): "
+                        f"samples={rep['samples_checked']}, "
+                        f"min_self={rep['min_self_distance_m'] * 1000:.1f} mm, "
+                        f"min_floor={rep['min_floor_distance_m'] * 1000:.1f} mm, "
+                        f"min_z={rep['min_link_z_m'] * 1000:.1f} mm"
+                    )
+        return 0
 
     regimes = ("s1", "s2", "q1", "q2", "d1", "d2") if args.regime == "all" else (args.regime,)
     for rname in _selected_robots(args.robot):
@@ -281,6 +331,74 @@ def cli_collect_dynamic(argv: Sequence[str] | None = None) -> int:
     )
 
 
+def cli_collect_ft(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="collect-ft")
+    parser.add_argument("--robot", choices=ROBOT_NAMES, required=True)
+    parser.add_argument("--payload", choices=("0kg", "1kg", "3kg"), required=True)
+    parser.add_argument("--regime", choices=("ft_s1", "ft_d2", "all"), default="all")
+    parser.add_argument("--tier", choices=("low", "med", "all"), default="all")
+    parser.add_argument(
+        "--poses",
+        default=None,
+        help="comma-separated F/T pose IDs for smoke testing, e.g. ft_p00_zp,ft_p01_zn",
+    )
+    parser.add_argument("--ip", default=None)
+    parser.add_argument(
+        "--probe-semantics",
+        action="store_true",
+        help="stationary check of set_tcp_load impact on estimated_tau and F/T readings (no motion)",
+    )
+    parser.add_argument("--confirm-real", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--skip-tier-check", action="store_true")
+    args = parser.parse_args(argv)
+
+    cfg = load_robot_config(args.robot)
+    calib = load_kinematics_calibration(
+        cfg.calibration_file,
+        robot=cfg.name,
+        serial_number=cfg.expected_sn,
+        expected_sha256=cfg.calibration_sha256 or None,
+    )
+    payload_spec = load_ft_payload_spec(args.payload, cfg.name)
+
+    if args.probe_semantics:
+        rep = probe_ft_tcp_load_semantics(
+            cfg, calib, payload_spec, ip=args.ip, confirm_real=args.confirm_real
+        )
+        print(json.dumps(rep, indent=2))
+        return 0
+
+    pose_list = [p.strip() for p in args.poses.split(",") if p.strip()] if args.poses else None
+    plans: list[Any] = []
+    if args.regime in ("ft_s1", "all"):
+        plans.append(build_ft_static_plan(cfg, calib, pose_subset=pose_list))
+    if args.regime in ("ft_d2", "all"):
+        tiers = ("low", "med") if args.tier == "all" else (args.tier,)
+        for tier in tiers:
+            plans.append(build_ft_d2_plan(cfg, calib, speed_tier=tier))
+
+    reports: list[dict[str, Any]] = []
+    for plan in plans:
+        rep = run_ft_acquisition_pipeline(
+            cfg,
+            calib,
+            payload_spec,
+            plan,
+            ip=args.ip,
+            confirm_real=args.confirm_real,
+            dry_run=args.dry_run,
+            require_tier_progression=not args.skip_tier_check,
+        )
+        reports.append(rep)
+        if not args.dry_run and not rep.get("qa_passed"):
+            print(json.dumps({"reports": reports}, indent=2))
+            return 1
+
+    print(json.dumps(reports[0] if len(reports) == 1 else {"reports": reports}, indent=2))
+    return 0
+
+
 def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dataset-qa")
     parser.add_argument("run_dir", type=Path)
@@ -288,7 +406,7 @@ def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--allow-subset",
         action="store_true",
-        help="validate subset smoke runs without requiring full 20 S1 poses (cannot combine with --promote)",
+        help="validate subset smoke runs without requiring full 20 S1 / 24 FT S1 poses",
     )
     args = parser.parse_args(argv)
     if args.promote and args.allow_subset:
@@ -296,7 +414,13 @@ def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
 
     ds = load_dataset(args.run_dir, require_pass=False)
     cfg = load_robot_config(ds.manifest.robot_name)
-    raw = {
+    calib = load_kinematics_calibration(
+        cfg.calibration_file,
+        robot=cfg.name,
+        serial_number=cfg.expected_sn,
+        expected_sha256=cfg.calibration_sha256 or None,
+    )
+    raw: dict[str, Any] = {
         "timestamp_us": ds.columns["timestamp_us"],
         "host_mono_ns": ds.columns["host_mono_ns"],
         "segment_id": ds.columns["segment_id"],
@@ -314,10 +438,19 @@ def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
     }
     if ds.cmd_q is not None:
         raw["cmd_q"] = ds.cmd_q
+    if ds.ft_raw is not None and ds.ft_ext is not None:
+        raw["ft_raw_force"] = ds.ft_raw
+        raw["ft_ext_force"] = ds.ft_ext
     cleaned = clean_and_differentiate(raw)
     cleaned["run_id"] = ds.manifest.run_id
+    target_hz = int(ds.manifest.sampling_stats.get("target_hz", 250))
     passed, summary, sampling_stats = evaluate_dataset_qa(
-        cfg, ds.manifest.regime, cleaned, allow_subset=args.allow_subset
+        cfg,
+        ds.manifest.regime,
+        cleaned,
+        allow_subset=args.allow_subset,
+        target_hz=target_hz,
+        calib=calib,
     )
 
     if args.promote and passed:
@@ -337,7 +470,23 @@ def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
             cols,
             write_npz=(args.run_dir / "raw_timeseries.npz").is_file(),
         )
-        dest = cfg.dataset_root / ds.manifest.regime / ds.manifest.run_id
+        if (
+            ds.ft_raw is not None
+            and ds.manifest.ft_sensor_info
+            and ds.manifest.payload_config
+            and "payload_id" in ds.manifest.payload_config
+        ):
+            sensor_sn = ds.manifest.ft_sensor_info.get("serial_number", "ft")
+            pid = str(ds.manifest.payload_config["payload_id"])
+            dest = (
+                DATASETS_FT_ROOT
+                / f"{cfg.name}_{cfg.expected_sn}_{sensor_sn}"
+                / pid
+                / ds.manifest.regime
+                / ds.manifest.run_id
+            )
+        else:
+            dest = cfg.dataset_root / ds.manifest.regime / ds.manifest.run_id
         if args.run_dir.resolve() != dest.resolve():
             final = promote_staging_to_datasets(args.run_dir, dest)
             print(f"[PROMOTED] {final}")

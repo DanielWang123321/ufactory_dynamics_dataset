@@ -15,7 +15,7 @@ import mujoco
 import numpy as np
 import yaml
 
-from .config import RobotConfig, canonical_robot_name
+from .config import CONFIGS_ROOT, REPO_ROOT, RobotConfig, canonical_robot_name
 
 _CALIBRATION_ROOT_KEYS = frozenset({"schema_version", "robot_key", "serial_number", "units", "joints"})
 _JOINT_AXIS_KEYS = frozenset({"x", "y", "z", "roll", "pitch", "yaw"})
@@ -217,6 +217,120 @@ def apply_calibration_to_model(
     mujoco.mj_forward(model, data if data is not None else mujoco.MjData(model))
 
 
+@dataclass(frozen=True)
+class ToolEnvelopeSpec:
+    """Rigid end-effector sensor + payload collision and inertia envelope specification."""
+
+    payload_id: str
+    description: str
+    sensor_model: str
+    sensor_mass_kg: float
+    sensor_length_m: float
+    sensor_radius_m: float
+    sensor_com_flange_mm: tuple[float, float, float]
+    sensor_hull_stl: Path
+    external_mass_kg: float
+    payload_height_m: float
+    payload_radius_m: float
+    com_sensor_output_mm: tuple[float, float, float]
+    total_mass_kg: float
+    total_com_flange_mm: tuple[float, float, float]
+    radial_pad_m: float
+    axial_pad_m: float
+    min_self_distance_m: float
+    min_floor_distance_m: float
+    park_q_rad: tuple[float, ...]
+    target_hz: int
+    servo_dt_s: float
+
+    def to_manifest_dict(self) -> dict[str, Any]:
+        """Return simulator-agnostic JSON-serializable payload config metadata."""
+        return {
+            "payload_id": self.payload_id,
+            "description": self.description,
+            "sensor_model": self.sensor_model,
+            "sensor_mass_kg": self.sensor_mass_kg,
+            "sensor_length_m": self.sensor_length_m,
+            "external_mass_kg": self.external_mass_kg,
+            "payload_height_m": self.payload_height_m,
+            "payload_diameter_m": 2.0 * self.payload_radius_m,
+            "com_sensor_output_mm": list(self.com_sensor_output_mm),
+            "total_flange_mass_kg": self.total_mass_kg,
+            "total_flange_com_mm": list(self.total_com_flange_mm),
+            "radial_pad_m": self.radial_pad_m,
+            "axial_pad_m": self.axial_pad_m,
+            "min_self_distance_m": self.min_self_distance_m,
+            "min_floor_distance_m": self.min_floor_distance_m,
+            "park_q_deg": np.round(np.rad2deg(self.park_q_rad), 4).tolist(),
+            "target_hz": self.target_hz,
+            "servo_dt_s": self.servo_dt_s,
+        }
+
+
+def load_ft_payload_specs(
+    robot_name: str = "xarm6",
+    *,
+    config_path: Path | None = None,
+) -> dict[str, ToolEnvelopeSpec]:
+    """Load all F/T sensor payload envelopes for ``robot_name`` from ``configs/ft_payloads.yaml``."""
+    rname = canonical_robot_name(robot_name)
+    path = Path(config_path) if config_path else CONFIGS_ROOT / "ft_payloads.yaml"
+    if not path.is_file():
+        raise CalibrationError(f"F/T payload config not found: {path}")
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    sensor = raw["sensor"]
+    env_cfg = raw["safety_envelope"]
+    park_map = env_cfg["park_q_deg"]
+    if rname not in park_map:
+        raise CalibrationError(f"park_q_deg missing robot {rname!r} in {path}")
+    park_rad = tuple(float(v) for v in np.deg2rad(park_map[rname]))
+    stl_path = (REPO_ROOT / str(sensor["collision_stl"])).resolve()
+    if not stl_path.is_file():
+        raise CalibrationError(f"F/T sensor collision STL not found: {stl_path}")
+
+    out: dict[str, ToolEnvelopeSpec] = {}
+    for pid, pdata in raw["payloads"].items():
+        key = str(pid)
+        diam_m = float(pdata["cylinder_diameter_m"])
+        out[key] = ToolEnvelopeSpec(
+            payload_id=key,
+            description=str(pdata["description"]),
+            sensor_model=str(sensor["model"]),
+            sensor_mass_kg=float(sensor["mass_kg"]),
+            sensor_length_m=float(sensor["length_m"]),
+            sensor_radius_m=float(sensor["radius_m"]),
+            sensor_com_flange_mm=tuple(float(v) for v in sensor["com_flange_mm"]),
+            sensor_hull_stl=stl_path,
+            external_mass_kg=float(pdata["external_mass_kg"]),
+            payload_height_m=float(pdata["cylinder_height_m"]),
+            payload_radius_m=0.5 * diam_m,
+            com_sensor_output_mm=tuple(float(v) for v in pdata["com_sensor_output_mm"]),
+            total_mass_kg=float(pdata["total_flange_mass_kg"]),
+            total_com_flange_mm=tuple(float(v) for v in pdata["total_flange_com_mm"]),
+            radial_pad_m=float(env_cfg["radial_pad_m"]),
+            axial_pad_m=float(env_cfg["axial_pad_m"]),
+            min_self_distance_m=float(env_cfg["min_self_distance_m"]),
+            min_floor_distance_m=float(env_cfg["min_floor_distance_m"]),
+            park_q_rad=park_rad,
+            target_hz=int(sensor["target_hz"]),
+            servo_dt_s=float(sensor["servo_dt_s"]),
+        )
+    return out
+
+
+def load_ft_payload_spec(
+    payload_id: str,
+    robot_name: str = "xarm6",
+    *,
+    config_path: Path | None = None,
+) -> ToolEnvelopeSpec:
+    """Return one validated :class:`ToolEnvelopeSpec` for ``payload_id``."""
+    specs = load_ft_payload_specs(robot_name, config_path=config_path)
+    if payload_id not in specs:
+        raise CalibrationError(f"unknown F/T payload_id {payload_id!r}; expected {tuple(specs)}")
+    return specs[payload_id]
+
+
 class ArmKinematicEnv:
     """Self-contained kinematic, floor-clearance, and self-collision evaluator."""
 
@@ -226,15 +340,60 @@ class ArmKinematicEnv:
         calib: KinematicsCalibration,
         *,
         query_margin: float = 0.08,
+        tool_envelope: ToolEnvelopeSpec | None = None,
     ) -> None:
         self.cfg = cfg
         self.calib = calib
-        self.model = mujoco.MjModel.from_xml_path(str(cfg.preflight_xml))
-        self.data = mujoco.MjData(self.model)
-        apply_calibration_to_model(self.model, calib, self.data)
+        self.tool_envelope = tool_envelope
+        self._extra_tip_site_ids: list[int] = []
 
-        active = self.model.geom_contype.astype(bool) | self.model.geom_conaffinity.astype(bool)
-        self.model.geom_margin[active] = float(query_margin)
+        if tool_envelope is None:
+            self.model = mujoco.MjModel.from_xml_path(str(cfg.preflight_xml))
+            self.data = mujoco.MjData(self.model)
+            apply_calibration_to_model(self.model, calib, self.data)
+            active = self.model.geom_contype.astype(bool) | self.model.geom_conaffinity.astype(bool)
+            self.model.geom_margin[active] = float(query_margin)
+        else:
+            spec = mujoco.MjSpec.from_file(str(cfg.preflight_xml))
+            spec.add_mesh(name="ft_sensor_hull", file=str(tool_envelope.sensor_hull_stl))
+            flange_body = spec.body(f"link{cfg.dof}")
+            ft_body = flange_body.add_body(name="ft_sensor_base", pos=[0.0, 0.0, 0.0])
+            ft_body.add_geom(
+                name="ft_sensor_col",
+                type=mujoco.mjtGeom.mjGEOM_MESH,
+                meshname="ft_sensor_hull",
+                contype=1,
+                conaffinity=1,
+            )
+            ft_body.add_site(name="ft_tip_site", pos=[0.0, 0.0, tool_envelope.sensor_length_m])
+            has_cyl = tool_envelope.payload_height_m > 0.0 and tool_envelope.payload_radius_m > 0.0
+            if has_cyl:
+                r_eff = tool_envelope.payload_radius_m + tool_envelope.radial_pad_m
+                h_half_eff = 0.5 * (tool_envelope.payload_height_m + tool_envelope.axial_pad_m)
+                pay_body = ft_body.add_body(
+                    name="payload_body", pos=[0.0, 0.0, tool_envelope.sensor_length_m]
+                )
+                pay_body.add_geom(
+                    name="payload_col",
+                    type=mujoco.mjtGeom.mjGEOM_CYLINDER,
+                    pos=[0.0, 0.0, h_half_eff],
+                    size=[r_eff, h_half_eff, 0.0],
+                    contype=1,
+                    conaffinity=1,
+                )
+                pay_body.add_site(name="payload_tip_site", pos=[0.0, 0.0, 2.0 * h_half_eff])
+            margin_val = max(float(query_margin), 0.15)
+            for geom in spec.geoms:
+                geom.margin = margin_val
+            self.model = spec.compile()
+            self.data = mujoco.MjData(self.model)
+            apply_calibration_to_model(self.model, calib, self.data)
+            active = self.model.geom_contype.astype(bool) | self.model.geom_conaffinity.astype(bool)
+            self.model.geom_margin[active] = margin_val
+            for sname in ("ft_tip_site", "payload_tip_site"):
+                sid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SITE, sname)
+                if sid >= 0:
+                    self._extra_tip_site_ids.append(sid)
 
         self.dof = cfg.dof
         self.q_lo = np.array([self.model.jnt_range[i, 0] for i in range(self.dof)], dtype=np.float64)
@@ -287,14 +446,23 @@ class ArmKinematicEnv:
                 min_self = min(min_self, dist)
 
         site_z = float(self.data.site_xpos[self.site_id, 2])
+        tip_zs = [site_z] + [float(self.data.site_xpos[sid, 2]) for sid in self._extra_tip_site_ids]
+        min_tip_z = min(tip_zs)
         links_z = min(float(self.data.xpos[bid, 2]) for bid in self.moving_body_ids)
-        min_z = min(site_z, links_z)
+        min_z = min(min_tip_z, links_z)
+        if self.tool_envelope is not None:
+            min_floor = min(min_floor, min_tip_z)
+            min_self_req = max(self.cfg.min_self_distance_m, self.tool_envelope.min_self_distance_m)
+            min_floor_req = max(self.cfg.min_floor_distance_m, self.tool_envelope.min_floor_distance_m)
+        else:
+            min_self_req = self.cfg.min_self_distance_m
+            min_floor_req = self.cfg.min_floor_distance_m
 
         reasons: list[str] = []
-        if min_self < self.cfg.min_self_distance_m:
-            reasons.append(f"self_dist={min_self:.4f} m < {self.cfg.min_self_distance_m:.4f} m")
-        if min_floor < self.cfg.min_floor_distance_m:
-            reasons.append(f"floor_dist={min_floor:.4f} m < {self.cfg.min_floor_distance_m:.4f} m")
+        if min_self < min_self_req:
+            reasons.append(f"self_dist={min_self:.4f} m < {min_self_req:.4f} m")
+        if min_floor < min_floor_req:
+            reasons.append(f"floor_dist={min_floor:.4f} m < {min_floor_req:.4f} m")
         if min_z < self.cfg.min_link_z_m:
             reasons.append(f"min_link_z={min_z:.4f} m < {self.cfg.min_link_z_m:.4f} m")
 
@@ -304,23 +472,27 @@ class ArmKinematicEnv:
             "min_self_distance_m": min_self,
             "min_floor_distance_m": min_floor,
             "min_link_z_m": min_z,
-            "ee_z_m": site_z,
+            "ee_z_m": min_tip_z if self.tool_envelope is not None else site_z,
         }
 
     def max_tcp_speed(self, q_traj: np.ndarray, qd_traj: np.ndarray) -> float:
-        """Compute peak Cartesian linear speed (m/s) of ``attachment_site`` along a trajectory."""
+        """Compute peak Cartesian speed (m/s) of ``attachment_site`` and tip site along a trajectory."""
         q_arr = np.atleast_2d(np.asarray(q_traj, dtype=np.float64))
         qd_arr = np.atleast_2d(np.asarray(qd_traj, dtype=np.float64))
         jacp = np.zeros((3, self.model.nv), dtype=np.float64)
+        site_ids = [self.site_id]
+        if self._extra_tip_site_ids:
+            site_ids.append(self._extra_tip_site_ids[-1])
         v_max = 0.0
         for qi, qdi in zip(q_arr, qd_arr):
             self.data.qpos[: self.dof] = qi[: self.dof]
             mujoco.mj_kinematics(self.model, self.data)
             mujoco.mj_comPos(self.model, self.data)
-            mujoco.mj_jacSite(self.model, self.data, jacp, None, self.site_id)
-            v = float(np.linalg.norm(jacp[:, : self.dof] @ qdi[: self.dof]))
-            if v > v_max:
-                v_max = v
+            for sid in site_ids:
+                mujoco.mj_jacSite(self.model, self.data, jacp, None, sid)
+                v = float(np.linalg.norm(jacp[:, : self.dof] @ qdi[: self.dof]))
+                if v > v_max:
+                    v_max = v
         return v_max
 
 

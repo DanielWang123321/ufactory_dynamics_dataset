@@ -4,7 +4,7 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-Real-robot bare-flange kinematic calibrations and ~`248.5 Hz` joint dynamics benchmark dataset across all five UFACTORY robotic arms (`lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850`). The repository contains **50 quality-validated runs** (5 arms × 10 excitation trajectories, `619,784` frames, ~`272 MB`) stored in the simulator-agnostic **Dataset Schema v1.0** for inertial and friction parameter identification, inverse-dynamics benchmarking, and sim-to-real validation (e.g., `ufactory_mujoco`, `ufactory_genesis`, Pinocchio, Isaac Lab, or Drake).
+Real-robot bare-flange kinematic calibrations and ~`248.5 Hz` joint dynamics benchmark dataset across all five UFACTORY robotic arms (`lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850`), plus a ~`198.4 Hz` 6-axis Force/Torque (`AI1500`) multi-payload reference suite on `xarm6`. The repository contains **50 bare-flange runs** (`datasets/`, `620,190` frames, ~`271 MB`) and **9 F/T multi-payload runs** (`datasets_ft/`, `0kg / 1kg / 3kg`, `71,270` frames, ~`71 MB`), stored in the simulator-agnostic **Dataset Schema v1.0** for inertial/friction identification, F/T gravity/wrench validation, and sim-to-real benchmarking (e.g., `ufactory_mujoco`, `ufactory_genesis`, Pinocchio, Isaac Lab, or Drake).
 
 ---
 
@@ -53,24 +53,28 @@ Install the package from the repository root (`python -m pip install -e .`), the
 ```python
 from ufactory_dynamics_dataset.schema import load_dataset
 
-ds = load_dataset("datasets/xarm6_XI130504F56A14/dynamic_d2_fourier/high_20261118_022221")
+ds = load_dataset("datasets/xarm6_XI130505L56A01/dynamic_d2_fourier/high_20261119_085116")
 # Automatically validates Schema v1.0 and qa_status == "PASS"
 t_s = (ds.timestamp_us - ds.timestamp_us[0]) * 1e-6
 q, qd, qdd = ds.q, ds.qd_filt, ds.qdd_filt
 tau, current, cmd_q = ds.estimated_tau, ds.actual_current, ds.cmd_q
+
+# Loading a 6-axis F/T multi-payload run exposes (N, 6) wrench arrays [Fx, Fy, Fz, Tx, Ty, Tz]
+ds_ft = load_dataset("datasets_ft/xarm6_XI130505L56A01_AI15000626001F/3kg/ft_static_24poses/ft_static_24poses_20261119_094310")
+ft_raw, ft_ext = ds_ft.ft_raw, ds_ft.ft_ext
 ```
 
 ---
 
 ## 2. Covered Robots & Per-Unit Kinematic Calibrations
 
-All runs were captured in a **bare-flange configuration** (no end-effector attached). Prior to recording, the controller configuration was verified on hardware as `tcp_load = [0.0, [0.0, 0.0, 0.0]]`, `gravity_direction = [0.0, 0.0, -1.0]`, `report_tau_or_i = 0`, and `is_simulation_robot = false`:
+All 50 runs under `datasets/` were captured in a **bare-flange configuration** (no end-effector attached). Prior to recording, the controller configuration was verified on hardware as `tcp_load = [0.0, [0.0, 0.0, 0.0]]`, `gravity_direction = [0.0, 0.0, -1.0]`, `report_tau_or_i = 0`, and `is_simulation_robot = false`:
 
 | Robot | DOF | Variant Key | Serial Number (`SN`) | Firmware | Kinematic Calibration File | Calibration & Hardware Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | `lite6` | 6 | `lite6` | `LI100609241B56` | `v2.8.2` | [`calibrations/lite6_kinematics_241B56.yaml`](calibrations/lite6_kinematics_241B56.yaml) | Exported controller kinematic calibration; 18-bit wrist encoders (`DL1000`) |
 | `xarm5` | 5 | `xarm5_1305` | `XF130505D43A02` | `v2.8.2` | [`calibrations/xarm5_kinematics_D43A02.yaml`](calibrations/xarm5_kinematics_D43A02.yaml) | POE screw-axis kinematic calibration (avoids `J2/J3/J4` parallel-axis DH singularity) |
-| `xarm6` | 6 | `xarm6_1305` | `XI130504F56A14` | `v2.8.0` | [`calibrations/xarm6_kinematics_F56A14.yaml`](calibrations/xarm6_kinematics_F56A14.yaml) | Exported controller kinematic calibration |
+| `xarm6` | 6 | `xarm6_1305` | `XI130505L56A01` | `v2.8.2` | [`calibrations/xarm6_kinematics_L56A01.yaml`](calibrations/xarm6_kinematics_L56A01.yaml) | Exported controller kinematic calibration (also used for the `AI1500` F/T multi-payload suite) |
 | `xarm7` | 7 | `xarm7_1305` | `XS130502F56A0C` | `v2.8.2` | [`calibrations/xarm7_kinematics_F56A0C.yaml`](calibrations/xarm7_kinematics_F56A0C.yaml) | Exported controller kinematic calibration; 7-DOF redundant motion covering non-zero `J3` |
 | `uf850` | 6 | `uf850` | `FX851005F54B07` | `v2.8.100` | [`calibrations/uf850_kinematics_F54B07.yaml`](calibrations/uf850_kinematics_F54B07.yaml) | Exported controller kinematic calibration; retains factory rotational `tcp_offset=[0, 0, 0, 3.141593, -0.436332, 0]` |
 
@@ -91,11 +95,21 @@ $$\tau = \left(M(q) + \operatorname{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\do
 | `D1` | `dynamic_d1_ptp` | 3 (`low`/`med`/`high`) | `Mode 1` (`250 Hz` `set_servo_angle_j`), quintic polynomial PTP sweeps with zero boundary $\dot{q}=\ddot{q}=0$ (speed tiers in [`configs/robots.yaml`](configs/robots.yaml)) | `'d1_seg{0..4}'` & `'d1_seg{0..4}_hold'` | Transient inertial torque $(M(q)+\operatorname{diag}(I_a))\ddot{q}$ & viscous damping |
 | `D2` | `dynamic_d2_fourier` | 3 (`low`/`med`/`high`) | `Mode 1` (`250 Hz` `set_servo_angle_j`), zero-boundary 5-harmonic finite Fourier excitation (3 continuous `10 s` cycles) | `'cycle_0'`–`'cycle_2'` | Mass matrix $M(q)$, rotor reflected inertia $I_a$, Coriolis/centrifugal $C(q,\dot{q})\dot{q}$ & linear damping |
 
+### 6-Axis Force/Torque (`AI1500`) Multi-Payload Suite (`datasets_ft/`, 9 Runs)
+
+Captured on `xarm6` (`SN=XI130505L56A01`, `v2.8.2`) with a UFACTORY `AI1500` 6-axis F/T sensor (`SN=AI15000626001F`, `v1.1.1`, `0.600 kg`, `h=58.6 mm`, `d=77.6 mm`, directly bolted without an adapter plate). Enabling the F/T sensor lowers the controller TCP `30000` reporting rate from ~`248.5 Hz` to ~**`198.4 Hz`** (`dt ≈ 5.04 ms`), so all `Mode 1` F/T trajectories stream at `200 Hz` (`dt = 5 ms`) and are verified offline against the worst-case `3kg` 3D collision envelope ([`configs/ft_payloads.yaml`](configs/ft_payloads.yaml)):
+
+| Payload ID | Attached Hardware | Controller `tcp_load` `[kg, CoM_flange mm]` | Runs (`datasets_ft/INDEX.json`) | 24-Pose 3D Gravity Fit (`m_eff`, `Δm`, Force / Torque RMSE) |
+| --- | --- | --- | --- | --- |
+| `0kg` | Bare `AI1500` sensor (`0.600 kg`) | `[0.600, [0, 0, 22.0]]` | `ft_static_24poses` + `ft_dynamic_d2_fourier` (`low`, `med`) | `0.1502 kg` (sensor downstream mass), `0.0378 N` / `0.00109 N·m` |
+| `1kg` | `AI1500` + `1.000 kg` steel cylinder (`h=26 mm, d=80 mm`) | `[1.600, [0, 0, 53.0]]` | `ft_static_24poses` + `ft_dynamic_d2_fourier` (`low`, `med`) | `1.1165 kg` (`Δm = 0.9663 kg`), `0.0801 N` / `0.00426 N·m` |
+| `3kg` | `AI1500` + `3.000 kg` steel cylinder (`h=42 mm, d=110 mm`) | `[3.600, [0, 0, 70.0]]` | `ft_static_24poses` + `ft_dynamic_d2_fourier` (`low`, `med`) | `3.1690 kg` (`Δm = 3.0187 kg`), `0.2025 N` / `0.01303 N·m` |
+
 ---
 
 ## 4. Dataset Format (Schema v1.0)
 
-The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs relative paths, frame counts, measured sampling rates, and SHA-256 checksums for all 50 runs. Each run directory `datasets/<robot>_<SN>/<regime>/<run_id>/` contains:
+The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs all 50 bare-flange runs, and [`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) catalogs all 9 F/T multi-payload runs (relative paths, frame counts, measured sampling rates, and SHA-256 checksums). Each run directory (`datasets/<robot>_<SN>/<regime>/<run_id>/` or `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`) contains:
 
 - **`manifest.json`**: Run metadata (`robot_key`, `dof`, `serial_number`, `firmware`, `calibration_path` + `calibration_sha256`, `controller_config`, start/end joint motor temperatures `thermal_snapshot`, `sampling_stats`, `firmware_notes`, `qa_status`).
 - **`summary.json`**: Per-`segment_id` statistics and trajectory-specific validation metrics.
@@ -105,7 +119,7 @@ The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs relative 
 
 | Column | Type / Unit | Description |
 | --- | --- | --- |
-| `timestamp_us` | `int64` (μs) | Controller hardware microsecond timestamp (TCP `30000` `804 B` real-time stream, median rate `248.0–248.7 Hz`) |
+| `timestamp_us` | `int64` (μs) | Controller hardware microsecond timestamp (TCP `30000` `804 B` real-time stream: `248.1–248.7 Hz` bare-flange, `198.3–198.4 Hz` with `AI1500` F/T enabled) |
 | `host_mono_ns` | `int64` (ns) | Host monotonic receive timestamp (shared clock for `segment_id` slicing and `Mode 1` command streaming) |
 | `segment_id` | `str` | Active trajectory segment label (e.g., `'0'`–`'19'`, `'s2_00'`–`'s2_29'`, `'J1_5deg_fwd'`, `'d1_seg0'`, `'cycle_0'`) |
 | `state`, `mode`, `cmd_num` | `int64` | Controller execution state, control mode (`0` position / `1` joint servo streaming), and command counter |
@@ -115,6 +129,7 @@ The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs relative 
 | `estimated_tau_J{i}_nm` | `float64` (N·m) | Controller-estimated joint torque |
 | `qd_filt_J{i}_rad_s`, `qdd_filt_J{i}_rad_s2` | `float64` (rad/s, rad/s²) | **Zero-phase** joint velocity and acceleration obtained via per-segment uniform-grid resampling, 4th-order `10 Hz` Butterworth low-pass filtering (`sosfiltfilt`), and central differentiation of `actual_q` |
 | `cmd_q_J{i}_rad`, `cmd_qd_J{i}_rad_s`, `cmd_qdd_J{i}_rad_s2` | `float64` (rad, rad/s, rad/s²) | Analytical joint position, velocity, and acceleration sent by the host in `Mode 1` (`D1`/`D2` runs only) |
+| `ft_raw_fx_n`..`ft_raw_tz_nm`, `ft_ext_fx_n`..`ft_ext_tz_nm` | `float64` (N, N·m) | Unfiltered and controller-filtered 6-axis wrench from TCP `30000` bytes `688..736` (`datasets_ft/` runs only; zero-bias untouched, `ft_mass_kg = 0`) |
 
 ---
 
@@ -122,11 +137,14 @@ The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs relative 
 
 Based on hardware firmware characterization ([`configs/firmware_semantics.json`](configs/firmware_semantics.json)) and observations across all five arms, keep the following points in mind when fitting or evaluating dynamics models:
 
-1. **Causal filtering lag in firmware derivatives**: Real-time controller outputs `actual_qd` and `actual_qdd` lag offline zero-phase derivatives by approximately **`28.2 ms`** and **`36.3 ms`**, respectively. **Use `qd_filt` and `qdd_filt`** for inverse-dynamics regression and parameter identification so filter phase lag is not misidentified as spurious damping or inertia error.
+1. **Causal filtering lag in firmware derivatives**: Real-time controller outputs `actual_qd` and `actual_qdd` lag offline zero-phase derivatives by approximately **`28.2 ms`** and **`36–40 ms`**, respectively. **Use `qd_filt` and `qdd_filt`** for inverse-dynamics regression and parameter identification so filter phase lag is not misidentified as spurious damping or inertia error.
 2. **Static torque deadzone vs. live motor current**: During steady static holds, firmware `estimated_tau` has `0.0` variance due to an internal deadzone/latch, whereas `actual_current` retains live servo current ripple. Combine `actual_current` with paired `Q1`/`Q2` sweeps when identifying static friction hysteresis or motor torque constants.
-3. **`Mode 1` servo smoothing delay & planner spikes**: Under `250 Hz` `set_servo_angle_j` streaming (`D1`/`D2`), the controller introduces a causal smoothing group delay of ~**`20–23` frames (`80–92 ms`)**, and differentiating discrete servo steps produces step spikes in `target_qdd`. Use `cmd_q / cmd_qd / cmd_qdd` as command-tracking references, and `actual_q` + `qd_filt / qdd_filt` as dynamics inputs.
+3. **`Mode 1` servo smoothing delay & planner spikes**: Under `250 Hz` (`D1`/`D2`) or `200 Hz` (`ft_dynamic_d2_fourier`) `set_servo_angle_j` streaming, the controller introduces a causal smoothing group delay of ~**`80–92 ms`** (`20–23` frames at `250 Hz`, `16–18` frames at `200 Hz`), and differentiating discrete servo steps produces step spikes in `target_qdd`. Use `cmd_q / cmd_qd / cmd_qdd` as command-tracking references, and `actual_q` + `qd_filt / qdd_filt` as dynamics inputs.
 4. **Low-speed wrist encoder quantization on `lite6`**: The `lite6` 18-bit wrist encoders (`DL1000`) exhibit a minimum velocity quantization step of ~`0.0034 rad/s` in `actual_qd` at very low speeds.
 5. **Per-unit kinematic alignment**: When evaluating Cartesian poses or Jacobians, load the per-unit calibration YAML referenced by `calibration_path` in `manifest.json` (note that `uf850` retains its factory rotational `tcp_offset`, while bare-flange payload mass is `0` on all units).
+6. **6-Axis F/T (`AI1500`) calibration & firmware semantics** ([`configs/ft_firmware_semantics.json`](configs/ft_firmware_semantics.json)):
+   - Enabling `AI1500` lowers TCP `30000` from ~`248.5 Hz` to ~`198.4 Hz`. Updating `set_tcp_load` modifies joint `estimated_tau` (`Δ = 2.39 N·m` for `0.6 kg`) while leaving `ft_raw_force` and `ft_ext_force` invariant (`Δ < 0.01 N`).
+   - Independent 24-pose 3D gravity/torque fits across `0kg`, `1kg`, and `3kg` identify **`0.1502 kg`** of sensor mass downstream of the strain bridge (`0.450 kg` upstream) and locate the sensor torque reference origin **`15.85 mm`** inside the `+58.6 mm` output face (**`+42.75 mm`** from the `link6` flange, agreeing to `0.05 mm` between the `1kg` and `3kg` weights). All F/T runs keep raw zero-bias untouched (`ft_zero_wrench = 0`, `ft_mass_kg = 0`) so simulator models can validate directly against uncompensated measurements.
 
 ---
 
@@ -137,12 +155,13 @@ ufactory_dynamics_dataset/
 ├── README.md                       # English documentation (Dataset Schema v1.0 & usage guide)
 ├── README_ZH.md                    # Simplified Chinese documentation
 ├── pyproject.toml                  # Python package metadata and CLI entry points
-├── datasets/                       # 50 validated runs (5 arms × 10 trajectories) and INDEX.json
+├── datasets/                       # 50 validated bare-flange runs (5 arms × 10 trajectories) and INDEX.json
+├── datasets_ft/                    # 9 validated 200 Hz AI1500 F/T runs (xarm6, 0/1/3 kg) and INDEX.json
 ├── calibrations/                   # Per-unit kinematic calibration YAMLs (Schema v1)
-├── configs/                        # Robot safety envelopes, S1 poses, and firmware characterization
-├── assets/                         # Minimal headless MJCFs and collision meshes for offline preflight
+├── configs/                        # Robot safety envelopes, F/T payload configs, S1 poses & firmware notes
+├── assets/                         # Minimal headless MJCFs and collision meshes (incl. AI1500 hull STL)
 ├── ufactory_dynamics_dataset/      # Schema v1 loader, TCP 30000 collector, safety checks & QA tools
-└── tests/                          # Offline unit test suite (20 tests)
+└── tests/                          # Offline unit test suite (24 tests)
 ```
 
 ---
@@ -164,7 +183,8 @@ For real-robot operations, collection scripts automatically verify controller st
 | --- | --- | --- |
 | `dataset-index` | Validate all runs under `datasets/` and regenerate `datasets/INDEX.json` | No |
 | `dataset-qa <run_dir> [--promote]` | Run offline data quality checks on a capture directory (with `--promote`, archive passing runs to `datasets/`) | No |
-| `traj-preflight --robot all --regime all` | Offline joint limit, self-collision, floor clearance, and Cartesian speed preflight | No |
+| `traj-preflight --robot all --regime all [--ft]` | Offline joint limit, self-collision, floor clearance, and Cartesian speed preflight (`--ft` checks `0/1/3 kg` 3D tool envelopes) | No |
 | `calib-sync --robot <r> [--ip <ip>] [--verify-only \| --export]` | Export per-unit kinematic calibration from the controller (`--export`) or verify SN, checksum, and FK (`--verify-only`) | Yes |
 | `rt-probe --robot <r> [--ip <ip>] --read-only` | Passively inspect TCP `30000` packet rate and timing jitter | Yes |
-| `collect-static` / `collect-sweep` / `collect-dynamic` | Execute `S` / `Q` / `D` captures with preflight, `sdk-sim` dry-run, hardware verification, and `--confirm-real` | Yes |
+| `collect-static` / `collect-sweep` / `collect-dynamic` | Execute bare-flange `S` / `Q` / `D` captures with preflight, `sdk-sim` dry-run, hardware verification, and `--confirm-real` | Yes |
+| `collect-ft --robot xarm6 --payload <0kg\|1kg\|3kg> --regime all --confirm-real` | Execute `200 Hz` F/T static (24 poses) and dynamic (`low`/`med`) captures with 3D payload envelope verification | Yes |

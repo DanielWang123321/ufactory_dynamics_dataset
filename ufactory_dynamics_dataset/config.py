@@ -15,7 +15,9 @@ ASSETS_ROOT = REPO_ROOT / "assets"
 CALIBRATIONS_ROOT = REPO_ROOT / "calibrations"
 CONFIGS_ROOT = REPO_ROOT / "configs"
 DATASETS_ROOT = REPO_ROOT / "datasets"
+DATASETS_FT_ROOT = REPO_ROOT / "datasets_ft"
 STAGING_ROOT = REPO_ROOT / "runs_staging"
+STAGING_FT_ROOT = STAGING_ROOT / "ft"
 
 ROBOT_NAMES = ("xarm5", "xarm6", "xarm7", "lite6", "uf850")
 _ALIASES = {

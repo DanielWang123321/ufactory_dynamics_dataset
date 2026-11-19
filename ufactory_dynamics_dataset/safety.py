@@ -6,6 +6,7 @@ import math
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -14,6 +15,7 @@ from .calibration import (
     ArmKinematicEnv,
     CalibrationError,
     KinematicsCalibration,
+    ToolEnvelopeSpec,
     get_robot_sn,
     read_tcp_offset,
 )
@@ -131,8 +133,58 @@ def assert_controller_healthy(arm: Any) -> None:
         raise SafetyGateError(f"unexpected controller state={state} (err={err_code}, warn={warn_code})")
 
 
-def run_gate0_check(arm: Any, cfg: RobotConfig, calib: KinematicsCalibration) -> HardwareSnapshot:
-    """Gate 0: read-only identity, calibration binding, health, and bare-flange verification."""
+def read_ft_sensor_snapshot(arm: Any) -> dict[str, Any]:
+    """Read F/T sensor enable state, identity, and controller load/zero config (read-only)."""
+    inner = getattr(arm, "_arm", arm)
+    enabled = bool(getattr(inner, "ft_sensor_is_enable", False))
+
+    sn_res = inner.get_ft_sensor_sn()
+    ver_res = inner.get_ft_sensor_version()
+    mode_code, ft_mode = arm.get_ft_sensor_mode()
+    err_code, ft_error = arm.get_ft_sensor_error()
+    cfg_code, cfg_raw = arm.get_ft_sensor_config()
+
+    if int(sn_res[0]) != 0 or int(ver_res[0]) != 0 or int(mode_code) != 0 or int(err_code) != 0:
+        raise SafetyGateError(
+            f"failed to query F/T sensor status: sn={sn_res}, ver={ver_res}, "
+            f"mode={(mode_code, ft_mode)}, err={(err_code, ft_error)}"
+        )
+
+    cfg_dict: dict[str, Any] = {}
+    if int(cfg_code) == 0 and isinstance(cfg_raw, (list, tuple)) and len(cfg_raw) >= 9:
+        cfg_dict = {
+            "ft_app_status": int(cfg_raw[0]),
+            "ft_started": int(cfg_raw[1]),
+            "ft_type": int(cfg_raw[2]),
+            "ft_id": int(cfg_raw[3]),
+            "ft_freq_hz": int(cfg_raw[4]),
+            "ft_mass_kg": float(cfg_raw[5]),
+            "ft_dir_bias": float(cfg_raw[6]),
+            "ft_centroid_m": [float(v) for v in cfg_raw[7]],
+            "ft_zero_wrench": [float(v) for v in cfg_raw[8]],
+        }
+
+    return {
+        "enabled": enabled,
+        "serial_number": str(sn_res[1] or "").strip().rstrip("\x00"),
+        "firmware_version": str(ver_res[1] or "").strip().rstrip("\x00"),
+        "mode": int(ft_mode),
+        "error_code": (
+            [int(v) for v in ft_error] if isinstance(ft_error, (list, tuple)) else int(ft_error)
+        ),
+        "controller_ft_config": cfg_dict,
+    }
+
+
+def run_gate0_check(
+    arm: Any,
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    *,
+    expected_tcp_load: tuple[float, Sequence[float]] | None = None,
+    require_ft_sensor: bool = False,
+) -> HardwareSnapshot:
+    """Gate 0: read-only identity, calibration binding, health, and payload/sensor verification."""
     assert_controller_healthy(arm)
     try:
         sn = get_robot_sn(arm)
@@ -155,13 +207,27 @@ def run_gate0_check(arm: Any, cfg: RobotConfig, calib: KinematicsCalibration) ->
         raise SafetyGateError("Gate 0: controller is already in simulation mode")
 
     load_raw = getattr(arm, "tcp_load", None)
-    if (
-        not isinstance(load_raw, (list, tuple))
-        or len(load_raw) < 2
-        or abs(float(load_raw[0])) > 1e-6
-        or np.max(np.abs(np.asarray(load_raw[1], dtype=np.float64))) > 1e-4
-    ):
-        raise SafetyGateError(f"Gate 0 bare-flange violated: tcp_load={load_raw!r}")
+    if not isinstance(load_raw, (list, tuple)) or len(load_raw) < 2:
+        raise SafetyGateError(f"Gate 0 invalid tcp_load: {load_raw!r}")
+    if expected_tcp_load is None:
+        if abs(float(load_raw[0])) > 1e-6 or np.max(np.abs(np.asarray(load_raw[1], dtype=np.float64))) > 1e-4:
+            raise SafetyGateError(f"Gate 0 bare-flange violated: tcp_load={load_raw!r}")
+    else:
+        exp_m, exp_com = expected_tcp_load
+        com_diff = float(np.max(np.abs(np.asarray(load_raw[1], dtype=np.float64) - np.asarray(exp_com))))
+        if abs(float(load_raw[0]) - float(exp_m)) > 0.02 or com_diff > 0.5:
+            raise SafetyGateError(
+                f"Gate 0 tcp_load mismatch: hw={load_raw!r} != expected={[float(exp_m), list(exp_com)]!r}"
+            )
+
+    if require_ft_sensor:
+        ft_snap = read_ft_sensor_snapshot(arm)
+        ft_err = ft_snap["error_code"]
+        has_err = any(x != 0 for x in ft_err) if isinstance(ft_err, list) else int(ft_err) != 0
+        if not ft_snap["enabled"] or has_err:
+            raise SafetyGateError(
+                f"Gate 0 F/T sensor unhealthy: enabled={ft_snap['enabled']}, err={ft_err}"
+            )
 
     grav = np.asarray(getattr(arm, "gravity_direction", [0.0, 0.0, -1.0]), dtype=np.float64)
     if grav.shape != (3,) or np.max(np.abs(grav - np.array([0.0, 0.0, -1.0]))) > 1e-4:
@@ -214,11 +280,17 @@ def run_gate1_preflight(
     *,
     q_initial: Sequence[float] | None = None,
     dt_s: float = 0.004,
+    tool_envelope: ToolEnvelopeSpec | None = None,
+    rest_pose_q: Sequence[float] | None = None,
 ) -> dict[str, Any]:
-    """Gate 1: offline dense preflight across initial transition, full trajectory, and home return."""
-    env = ArmKinematicEnv(cfg, calib)
-    home = np.zeros(cfg.dof, dtype=np.float64)
-    q0 = np.asarray(q_initial, dtype=np.float64).reshape(cfg.dof) if q_initial is not None else home.copy()
+    """Gate 1: offline dense preflight across initial transition, full trajectory, and rest pose return."""
+    env = ArmKinematicEnv(cfg, calib, tool_envelope=tool_envelope)
+    rest_q = (
+        np.asarray(rest_pose_q, dtype=np.float64).reshape(cfg.dof)
+        if rest_pose_q is not None
+        else np.zeros(cfg.dof, dtype=np.float64)
+    )
+    q0 = np.asarray(q_initial, dtype=np.float64).reshape(cfg.dof) if q_initial is not None else rest_q.copy()
     chunks: list[np.ndarray] = []
 
     if isinstance(plan, StaticPosePlan):
@@ -228,7 +300,7 @@ def run_gate1_preflight(
         for _, target in plan.poses:
             chunks.append(_sample_linear_segment(cur, target, plan.move_speed_rad_s, dt_s))
             cur = target
-        chunks.append(_sample_linear_segment(cur, home, plan.move_speed_rad_s, dt_s))
+        chunks.append(_sample_linear_segment(cur, rest_q, plan.move_speed_rad_s, dt_s))
         max_vel_limit = MAX_STATIC_SWEEP_SPEED_RAD_S
         max_acc_limit = 5.0
         max_jerk_limit = cfg.jerk_limit_rad_s3
@@ -243,7 +315,7 @@ def run_gate1_preflight(
             chunks.append(_sample_linear_segment(pair.q_low, pair.q_high, pair.speed_rad_s, dt_s))
             chunks.append(_sample_linear_segment(pair.q_high, pair.q_low, pair.speed_rad_s, dt_s))
             cur = pair.q_low
-        chunks.append(_sample_linear_segment(cur, home, plan.transition_speed_rad_s, dt_s))
+        chunks.append(_sample_linear_segment(cur, rest_q, plan.transition_speed_rad_s, dt_s))
         max_vel_limit = MAX_STATIC_SWEEP_SPEED_RAD_S
         max_acc_limit = 5.0
         max_jerk_limit = cfg.jerk_limit_rad_s3
@@ -267,7 +339,7 @@ def run_gate1_preflight(
                 f"Gate 1 TCP speed {max_tcp_obs:.3f} m/s > limit {cfg.max_tcp_speed_m_s:.3f} m/s"
             )
         chunks.append(q_dyn)
-        chunks.append(_sample_linear_segment(plan.q_end, home, MAX_STATIC_SWEEP_SPEED_RAD_S, dt_s))
+        chunks.append(_sample_linear_segment(plan.q_end, rest_q, MAX_STATIC_SWEEP_SPEED_RAD_S, dt_s))
         max_vel_limit = tier.max_vel_rad_s
         max_acc_limit = tier.max_acc_rad_s2
         max_jerk_limit = cfg.jerk_limit_rad_s3
@@ -381,11 +453,15 @@ def run_gate2_sdk_sim(
     plan: StaticPosePlan | SweepPlan | DynamicTrajectoryPlan,
     *,
     preflight_report: dict[str, Any],
+    expected_tcp_load: tuple[float, Sequence[float]] | None = None,
+    require_ft_sensor: bool = False,
 ) -> dict[str, Any]:
     """Gate 2: execute full or representative trajectory inside controller simulation (sdk-sim)."""
     if not preflight_report.get("passed"):
         raise SafetyGateError("Gate 2 refused: Gate 1 preflight did not pass")
-    snap = run_gate0_check(arm, cfg, calib)
+    snap = run_gate0_check(
+        arm, cfg, calib, expected_tcp_load=expected_tcp_load, require_ft_sensor=require_ft_sensor
+    )
     q_phys_before = snap.q_initial.copy()
 
     def _check_code(label: str, code: int) -> None:
@@ -533,12 +609,21 @@ def run_gate2_sdk_sim(
     }
 
 
-def has_passed_dataset(cfg: RobotConfig, regime: str, speed_tier: str, *, datasets_root=None) -> bool:
+def has_passed_dataset(
+    cfg: RobotConfig,
+    regime: str,
+    speed_tier: str,
+    *,
+    datasets_root=None,
+    regime_root: Path | None = None,
+) -> bool:
     """Return True when at least one QA-PASS dataset exists for ``(robot, regime, speed_tier)``."""
     import json
 
     root = (
-        (datasets_root if datasets_root is not None else DATASETS_ROOT)
+        regime_root
+        if regime_root is not None
+        else (datasets_root if datasets_root is not None else DATASETS_ROOT)
         / f"{cfg.name}_{cfg.expected_sn}"
         / regime
     )
@@ -568,6 +653,9 @@ def authorize_real_motion(
     sdk_sim_report: dict[str, Any],
     require_tier_progression: bool = True,
     datasets_root=None,
+    regime_root: Path | None = None,
+    expected_tcp_load: tuple[float, Sequence[float]] | None = None,
+    require_ft_sensor: bool = False,
 ) -> MotionApproval:
     """Gate 3: issue unforgeable MotionApproval only after Gate 0-2 and --confirm-real."""
     if not confirm_real:
@@ -585,12 +673,16 @@ def authorize_real_motion(
     tier = getattr(plan, "speed_tier", "static_or_sweep")
     if require_tier_progression and isinstance(plan, DynamicTrajectoryPlan):
         prior = {"med": "low", "high": "med"}.get(tier)
-        if prior is not None and not has_passed_dataset(cfg, plan.regime, prior, datasets_root=datasets_root):
+        if prior is not None and not has_passed_dataset(
+            cfg, plan.regime, prior, datasets_root=datasets_root, regime_root=regime_root
+        ):
             raise SafetyGateError(
                 f"Gate 3 refused: {plan.regime} tier={tier!r} requires a QA-PASS {prior!r} dataset first"
             )
 
-    snap = run_gate0_check(arm, cfg, calib)
+    snap = run_gate0_check(
+        arm, cfg, calib, expected_tcp_load=expected_tcp_load, require_ft_sensor=require_ft_sensor
+    )
     return MotionApproval(
         robot=cfg.name,
         serial_number=snap.serial_number,
