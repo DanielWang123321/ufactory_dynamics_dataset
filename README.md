@@ -84,15 +84,15 @@ All 50 runs under `datasets/` were captured in a **bare-flange configuration** (
 
 Three complementary trajectory tiers—static, quasi-static, and dynamic—are designed around the rigid-body joint dynamics equation to decouple gravity, friction, and inertial/Coriolis terms:
 
-$$\tau = \left(M(q) + \operatorname{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} + g(q) + \tau_f(\dot{q}, T)$$
+$$\tau = \left(M(q) + \mathrm{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} + g(q) + \tau_f(\dot{q}, T)$$
 
 | Code | Subdirectory | Runs / Arm | Control Mode & Trajectory Configuration | `segment_id` Pattern | Target Physical Terms |
 | --- | --- | --- | --- | --- | --- |
 | `S1` | `static_s1_20poses` | 1 | `Mode 0`, 20 standard validation poses ([`configs/dynamics_validation_pose.yaml`](configs/dynamics_validation_pose.yaml)), `3.0 s` steady hold per pose | `'0'`–`'19'` | Gravity torque $g(q)$ & static baseline |
 | `S2` | `static_s2_grid` | 1 | `Mode 0`, 30 workspace-stratified poses (high/low moment arms, symmetric pairs), `3.0 s` steady hold per pose | `'s2_00'`–`'s2_29'` | Global gravity $g(q)$ & calibration-sensitive postures |
-| `Q1` | `quasistatic_q1` | 1 | `Mode 0`, per-joint independent bidirectional constant-speed sweeps (`2 / 5 / 10 °/s` pairs, `i = 1..dof`) | `'J{i}_{2\|5\|10}deg_{fwd\|rev}'` | Coulomb friction $f_c\operatorname{sgn}(\dot{q})$, low-speed viscous damping & separation from $g(q)$ |
+| `Q1` | `quasistatic_q1` | 1 | `Mode 0`, per-joint independent bidirectional constant-speed sweeps (`2 / 5 / 10 °/s` pairs, `i = 1..dof`) | `'J{i}_{2\|5\|10}deg_{fwd\|rev}'` | Coulomb friction $f_c \mathrm{sgn}(\dot{q})$, low-speed viscous damping & separation from $g(q)$ |
 | `Q2` | `quasistatic_q2` | 1 | `Mode 0`, multi-joint coupled mirrored bidirectional constant-speed sweeps (`2 / 5 / 10 °/s` pairs) | `'coupled_{2\|5\|10}deg_{fwd\|rev}'` | Coupled-posture directional friction hysteresis $\frac{1}{2}(\tau_+ \pm \tau_-)$ |
-| `D1` | `dynamic_d1_ptp` | 3 (`low`/`med`/`high`) | `Mode 1` (`250 Hz` `set_servo_angle_j`), quintic polynomial PTP sweeps with zero boundary $\dot{q}=\ddot{q}=0$ (speed tiers in [`configs/robots.yaml`](configs/robots.yaml)) | `'d1_seg{0..4}'` & `'d1_seg{0..4}_hold'` | Transient inertial torque $(M(q)+\operatorname{diag}(I_a))\ddot{q}$ & viscous damping |
+| `D1` | `dynamic_d1_ptp` | 3 (`low`/`med`/`high`) | `Mode 1` (`250 Hz` `set_servo_angle_j`), quintic polynomial PTP sweeps with zero boundary $\dot{q}=\ddot{q}=0$ (speed tiers in [`configs/robots.yaml`](configs/robots.yaml)) | `'d1_seg{0..4}'` & `'d1_seg{0..4}_hold'` | Transient inertial torque $(M(q)+\mathrm{diag}(I_a))\ddot{q}$ & viscous damping |
 | `D2` | `dynamic_d2_fourier` | 3 (`low`/`med`/`high`) | `Mode 1` (`250 Hz` `set_servo_angle_j`), zero-boundary 5-harmonic finite Fourier excitation (3 continuous `10 s` cycles) | `'cycle_0'`–`'cycle_2'` | Mass matrix $M(q)$, rotor reflected inertia $I_a$, Coriolis/centrifugal $C(q,\dot{q})\dot{q}$ & linear damping |
 
 ### 6-Axis Force/Torque (`AI1500`) Multi-Payload Suite (`datasets_ft/`, 9 Runs)

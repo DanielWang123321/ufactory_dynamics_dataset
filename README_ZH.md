@@ -84,15 +84,15 @@ ft_raw, ft_ext = ds_ft.ft_raw, ds_ft.ft_ext
 
 围绕刚体关节动力学方程设计静态、准静态与动态三层互补激励，实现重力、摩擦与惯量/科氏力项的分步解耦辨识：
 
-$$\tau = \left(M(q) + \operatorname{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} + g(q) + \tau_f(\dot{q}, T)$$
+$$\tau = \left(M(q) + \mathrm{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} + g(q) + \tau_f(\dot{q}, T)$$
 
 | 代号 | 子目录名 | 组数/机 | 控制模式与轨迹配置 | `segment_id` 命名规则 | 目标约束物理项 |
 | --- | --- | --- | --- | --- | --- |
 | `S1` | `static_s1_20poses` | 1 | `Mode 0`，20 组标准验证姿态（[`configs/dynamics_validation_pose.yaml`](configs/dynamics_validation_pose.yaml)），每姿态稳态持位采样 `3.0 s` | `'0'`–`'19'` | 重力项 $g(q)$ 及静态基线校验 |
 | `S2` | `static_s2_grid` | 1 | `Mode 0`，工作空间分层覆盖 30 姿态（高低力臂、正负对称位），每姿态稳态持位采样 `3.0 s` | `'s2_00'`–`'s2_29'` | 全局重力项 $g(q)$ 与标定敏感姿态 |
-| `Q1` | `quasistatic_q1` | 1 | `Mode 0`，全关节单轴独立正反向恒速往返扫掠（`2 / 5 / 10 °/s` 成对，`i = 1..dof`） | `'J{i}_{2\|5\|10}deg_{fwd\|rev}'` | 库仑摩擦 $f_c\operatorname{sgn}(\dot{q})$、低速粘滞阻尼与 $g(q)$ 分离 |
+| `Q1` | `quasistatic_q1` | 1 | `Mode 0`，全关节单轴独立正反向恒速往返扫掠（`2 / 5 / 10 °/s` 成对，`i = 1..dof`） | `'J{i}_{2\|5\|10}deg_{fwd\|rev}'` | 库仑摩擦 $f_c \mathrm{sgn}(\dot{q})$、低速粘滞阻尼与 $g(q)$ 分离 |
 | `Q2` | `quasistatic_q2` | 1 | `Mode 0`，多轴协同正反向恒速往返扫掠（`2 / 5 / 10 °/s` 严格镜像成对） | `'coupled_{2\|5\|10}deg_{fwd\|rev}'` | 耦合姿态下的正反向摩擦滞回环 $\frac{1}{2}(\tau_+ \pm \tau_-)$ |
-| `D1` | `dynamic_d1_ptp` | 3 (`low`/`med`/`high`) | `Mode 1`（`250 Hz` `set_servo_angle_j`），起止 $\dot{q}=\ddot{q}=0$ 的五次多项式点到点扫掠（速度档位见 [`configs/robots.yaml`](configs/robots.yaml)） | `'d1_seg{0..4}'` 与 `'d1_seg{0..4}_hold'` | 瞬态加减速惯量项 $(M(q)+\operatorname{diag}(I_a))\ddot{q}$ 与粘滞阻尼 |
+| `D1` | `dynamic_d1_ptp` | 3 (`low`/`med`/`high`) | `Mode 1`（`250 Hz` `set_servo_angle_j`），起止 $\dot{q}=\ddot{q}=0$ 的五次多项式点到点扫掠（速度档位见 [`configs/robots.yaml`](configs/robots.yaml)） | `'d1_seg{0..4}'` 与 `'d1_seg{0..4}_hold'` | 瞬态加减速惯量项 $(M(q)+\mathrm{diag}(I_a))\ddot{q}$ 与粘滞阻尼 |
 | `D2` | `dynamic_d2_fourier` | 3 (`low`/`med`/`high`) | `Mode 1`（`250 Hz` `set_servo_angle_j`），零边界约束 5 阶有限傅里叶周期激励（连续 3 周期 × `10 s`） | `'cycle_0'`–`'cycle_2'` | 惯量矩阵 $M(q)$、转子反射惯量 $I_a$、科氏/离心力 $C(q,\dot{q})\dot{q}$ 与线性阻尼 |
 
 ### 六维力矩传感器（`AI1500`）多负载数据集（`datasets_ft/`，共 9 组）
