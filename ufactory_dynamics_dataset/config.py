@@ -74,6 +74,9 @@ class RobotConfig:
     def dataset_root(self) -> Path:
         return DATASETS_ROOT / f"{self.name}_{self.expected_sn}"
 
+    def payload_dataset_root(self, payload_id: str = "0kg") -> Path:
+        return self.dataset_root / str(payload_id)
+
 
 def canonical_robot_name(robot: str) -> str:
     """Resolve canonical robot name (e.g. ``xarm6_1305`` -> ``xarm6``)."""

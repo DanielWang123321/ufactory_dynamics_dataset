@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 import yaml
 
-from .calibration import ArmKinematicEnv, KinematicsCalibration, load_ft_payload_spec
+from .calibration import ArmKinematicEnv, KinematicsCalibration, ToolEnvelopeSpec, load_ft_payload_spec
 from .config import CONFIGS_ROOT, RobotConfig
 
 MAX_STATIC_SWEEP_SPEED_RAD_S = math.radians(40.0)
@@ -234,29 +234,81 @@ def _transition_safe(env: ArmKinematicEnv, q_a: np.ndarray, q_b: np.ndarray, ste
     return True
 
 
+def _plan_clears_tool_envelope(
+    cfg: RobotConfig,
+    env_tool: ArmKinematicEnv,
+    plan: StaticPosePlan | SweepPlan | DynamicTrajectoryPlan,
+) -> bool:
+    """Return True if a bare-arm plan satisfies 3D clearance and TCP speed limits under ``env_tool``."""
+    rest_q = (
+        np.asarray(env_tool.tool_envelope.park_q_rad, dtype=np.float64)
+        if env_tool.tool_envelope is not None
+        else np.zeros(cfg.dof, dtype=np.float64)
+    )
+    if isinstance(plan, StaticPosePlan):
+        cur = rest_q
+        for _, target in plan.poses:
+            if not _transition_safe(env_tool, cur, target, steps=20):
+                return False
+            cur = target
+        return _transition_safe(env_tool, cur, rest_q, steps=20)
+    if isinstance(plan, SweepPlan):
+        cur = rest_q
+        for pair in plan.pairs:
+            if not _transition_safe(env_tool, cur, pair.q_low, steps=16):
+                return False
+            if not _transition_safe(env_tool, pair.q_low, pair.q_high, steps=16):
+                return False
+            cur = pair.q_low
+        return _transition_safe(env_tool, cur, rest_q, steps=16)
+    if not _transition_safe(env_tool, rest_q, plan.q_start, steps=20):
+        return False
+    if not _transition_safe(env_tool, plan.q_end, rest_q, steps=20):
+        return False
+    _, q_dyn, qd_dyn, _, _ = plan.sample_stream(0.02)
+    if not all(env_tool.evaluate_pose(row, limit_margin_rad=0.01)["ok"] for row in q_dyn):
+        return False
+    return env_tool.max_tcp_speed(q_dyn, qd_dyn) <= cfg.max_tcp_speed_m_s + 0.01
+
+
 def build_s2_plan(
     cfg: RobotConfig,
     calib: KinematicsCalibration,
     *,
     count: int = 30,
     seed: int = 20261117,
+    tool_envelope: ToolEnvelopeSpec | None = None,
 ) -> StaticPosePlan:
     """Build S2 stratified workspace static coverage plan with collision-free transitions."""
-    env = ArmKinematicEnv(cfg, calib)
+    if tool_envelope is not None:
+        bare_plan = build_s2_plan(cfg, calib, count=count, seed=seed, tool_envelope=None)
+        env = ArmKinematicEnv(cfg, calib, tool_envelope=tool_envelope)
+        if _plan_clears_tool_envelope(cfg, env, bare_plan):
+            return bare_plan
+        start_q = np.asarray(tool_envelope.park_q_rad, dtype=np.float64)
+        min_self_s2 = max(cfg.min_self_distance_m, tool_envelope.min_self_distance_m)
+        min_floor_s2 = max(0.08, tool_envelope.min_floor_distance_m)
+        recipe = "configs/payloads.yaml"
+    else:
+        env = ArmKinematicEnv(cfg, calib)
+        start_q = np.zeros(cfg.dof, dtype=np.float64)
+        min_self_s2 = max(cfg.min_self_distance_m, 0.0045 if cfg.name == "lite6" else 0.015)
+        min_floor_s2 = 0.08
+        recipe = "configs/robots.yaml"
+
     rng = np.random.default_rng(seed + cfg.dof * 31 + sum(ord(c) for c in cfg.name))
     lo = np.maximum(env.q_lo + 0.15, -2.4)
     hi = np.minimum(env.q_hi - 0.15, 2.4)
     if cfg.name == "lite6":
         lo[2] = max(lo[2], 0.18)
 
-    min_self_s2 = max(cfg.min_self_distance_m, 0.0045 if cfg.name == "lite6" else 0.015)
     candidates: list[np.ndarray] = []
-    for _ in range(8000):
+    for _ in range(12000 if tool_envelope is not None else 8000):
         q = rng.uniform(lo, hi)
         res = env.evaluate_pose(q, limit_margin_rad=0.10)
         if not res["ok"]:
             continue
-        if res["ee_z_m"] < 0.14 or res["min_floor_distance_m"] < 0.08:
+        if res["ee_z_m"] < 0.14 or res["min_floor_distance_m"] < min_floor_s2:
             continue
         if res["min_self_distance_m"] < min_self_s2:
             continue
@@ -269,14 +321,23 @@ def build_s2_plan(
 
     selected: list[np.ndarray] = []
     remaining = list(candidates)
-    cur = np.zeros(cfg.dof, dtype=np.float64)
+    cur = start_q.copy()
+    step_cnt = 20 if tool_envelope is not None else 12
     while len(selected) < count and remaining:
         remaining.sort(key=lambda q: float(np.linalg.norm(q - cur)))
         picked_idx = None
+        is_last = len(selected) == count - 1
         for idx, cand in enumerate(remaining):
-            if _transition_safe(env, cur, cand):
-                picked_idx = idx
-                break
+            if not _transition_safe(env, cur, cand, steps=step_cnt):
+                continue
+            if (
+                tool_envelope is not None
+                and is_last
+                and not _transition_safe(env, cand, start_q, steps=step_cnt)
+            ):
+                continue
+            picked_idx = idx
+            break
         if picked_idx is None:
             break
         nxt = remaining.pop(picked_idx)
@@ -287,12 +348,14 @@ def build_s2_plan(
         raise RuntimeError(f"could not chain {count} safe S2 poses for {cfg.name} (chained {len(selected)})")
 
     poses = tuple((f"s2_{i:02d}", q) for i, q in enumerate(selected))
-    spec = {
+    spec: dict[str, Any] = {
         "regime": "static_s2_grid",
         "robot": cfg.name,
         "seed": seed,
         "poses": [[n, np.round(q, 8).tolist()] for n, q in poses],
     }
+    if tool_envelope is not None:
+        spec["payload_envelope"] = tool_envelope.payload_id
     return StaticPosePlan(
         regime="static_s2_grid",
         robot=cfg.name,
@@ -302,13 +365,26 @@ def build_s2_plan(
         hold_wait_s=1.5,
         sample_duration_s=3.0,
         program_sha256=compute_program_sha256(spec),
-        recipe_path="configs/robots.yaml",
+        recipe_path=recipe,
     )
 
 
-def build_q1_plan(cfg: RobotConfig, calib: KinematicsCalibration) -> SweepPlan:
+def build_q1_plan(
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    *,
+    tool_envelope: ToolEnvelopeSpec | None = None,
+) -> SweepPlan:
     """Build Q1 single-axis bidirectional constant-speed sweeps (2, 5, 10 deg/s)."""
-    env = ArmKinematicEnv(cfg, calib)
+    if tool_envelope is not None:
+        bare_plan = build_q1_plan(cfg, calib, tool_envelope=None)
+        env = ArmKinematicEnv(cfg, calib, tool_envelope=tool_envelope)
+        if _plan_clears_tool_envelope(cfg, env, bare_plan):
+            return bare_plan
+        recipe = "configs/payloads.yaml"
+    else:
+        env = ArmKinematicEnv(cfg, calib)
+        recipe = "configs/robots.yaml"
     center = np.asarray(cfg.center_q_rad, dtype=np.float64)
     pairs: list[SweepPair] = []
     acc_rad = math.radians(60.0)
@@ -341,7 +417,7 @@ def build_q1_plan(cfg: RobotConfig, calib: KinematicsCalibration) -> SweepPlan:
                 )
             )
 
-    spec = {
+    spec: dict[str, Any] = {
         "regime": "quasistatic_q1",
         "robot": cfg.name,
         "pairs": [
@@ -349,6 +425,8 @@ def build_q1_plan(cfg: RobotConfig, calib: KinematicsCalibration) -> SweepPlan:
             for p in pairs
         ],
     }
+    if tool_envelope is not None:
+        spec["payload_envelope"] = tool_envelope.payload_id
     return SweepPlan(
         regime="quasistatic_q1",
         robot=cfg.name,
@@ -356,13 +434,26 @@ def build_q1_plan(cfg: RobotConfig, calib: KinematicsCalibration) -> SweepPlan:
         pairs=tuple(pairs),
         transition_speed_rad_s=MAX_STATIC_SWEEP_SPEED_RAD_S,
         program_sha256=compute_program_sha256(spec),
-        recipe_path="configs/robots.yaml",
+        recipe_path=recipe,
     )
 
 
-def build_q2_plan(cfg: RobotConfig, calib: KinematicsCalibration) -> SweepPlan:
+def build_q2_plan(
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    *,
+    tool_envelope: ToolEnvelopeSpec | None = None,
+) -> SweepPlan:
     """Build Q2 coupled multi-axis bidirectional constant-speed sweeps (2, 5, 10 deg/s)."""
-    env = ArmKinematicEnv(cfg, calib)
+    if tool_envelope is not None:
+        bare_plan = build_q2_plan(cfg, calib, tool_envelope=None)
+        env = ArmKinematicEnv(cfg, calib, tool_envelope=tool_envelope)
+        if _plan_clears_tool_envelope(cfg, env, bare_plan):
+            return bare_plan
+        recipe = "configs/payloads.yaml"
+    else:
+        env = ArmKinematicEnv(cfg, calib)
+        recipe = "configs/robots.yaml"
     center = np.asarray(cfg.center_q_rad, dtype=np.float64)
     direction = np.array([1.0 if k % 2 == 0 else -1.0 for k in range(cfg.dof)], dtype=np.float64)
     acc_rad = math.radians(60.0)
@@ -390,7 +481,7 @@ def build_q2_plan(cfg: RobotConfig, calib: KinematicsCalibration) -> SweepPlan:
             )
         )
 
-    spec = {
+    spec: dict[str, Any] = {
         "regime": "quasistatic_q2",
         "robot": cfg.name,
         "pairs": [
@@ -398,6 +489,8 @@ def build_q2_plan(cfg: RobotConfig, calib: KinematicsCalibration) -> SweepPlan:
             for p in pairs
         ],
     }
+    if tool_envelope is not None:
+        spec["payload_envelope"] = tool_envelope.payload_id
     return SweepPlan(
         regime="quasistatic_q2",
         robot=cfg.name,
@@ -405,7 +498,7 @@ def build_q2_plan(cfg: RobotConfig, calib: KinematicsCalibration) -> SweepPlan:
         pairs=tuple(pairs),
         transition_speed_rad_s=MAX_STATIC_SWEEP_SPEED_RAD_S,
         program_sha256=compute_program_sha256(spec),
-        recipe_path="configs/robots.yaml",
+        recipe_path=recipe,
     )
 
 
@@ -424,10 +517,19 @@ def build_d1_plan(
     calib: KinematicsCalibration,
     *,
     speed_tier: str,
+    tool_envelope: ToolEnvelopeSpec | None = None,
 ) -> DynamicTrajectoryPlan:
     """Build D1 multi-speed analytical quintic PTP dynamic trajectory."""
     tier = cfg.speed_tiers[speed_tier]
-    env = ArmKinematicEnv(cfg, calib)
+    if tool_envelope is not None:
+        bare_plan = build_d1_plan(cfg, calib, speed_tier=speed_tier, tool_envelope=None)
+        env = ArmKinematicEnv(cfg, calib, tool_envelope=tool_envelope)
+        if _plan_clears_tool_envelope(cfg, env, bare_plan):
+            return bare_plan
+        recipe = "configs/payloads.yaml"
+    else:
+        env = ArmKinematicEnv(cfg, calib)
+        recipe = "configs/robots.yaml"
     center = np.asarray(cfg.center_q_rad, dtype=np.float64)
     offsets_deg = [
         np.array([22.0, 18.0, -18.0, 25.0, 20.0, 25.0, 25.0])[: cfg.dof],
@@ -481,7 +583,7 @@ def build_d1_plan(
         segments.append(seg)
         total_dur += seg.total_duration_s
 
-    spec = {
+    spec: dict[str, Any] = {
         "regime": "dynamic_d1_ptp",
         "robot": cfg.name,
         "speed_tier": speed_tier,
@@ -490,6 +592,8 @@ def build_d1_plan(
             for s in segments
         ],
     }
+    if tool_envelope is not None:
+        spec["payload_envelope"] = tool_envelope.payload_id
     return DynamicTrajectoryPlan(
         regime="dynamic_d1_ptp",
         robot=cfg.name,
@@ -499,7 +603,7 @@ def build_d1_plan(
         q_start=center.copy(),
         q_end=center.copy(),
         program_sha256=compute_program_sha256(spec),
-        recipe_path="configs/robots.yaml",
+        recipe_path=recipe,
         quintic_segments=tuple(segments),
     )
 
@@ -668,8 +772,27 @@ def build_d2_plan(
     *,
     speed_tier: str,
     cycles: int = FOURIER_CYCLES,
+    tool_envelope: ToolEnvelopeSpec | None = None,
 ) -> DynamicTrajectoryPlan:
     """Build D2 5-harmonic conditioned Fourier periodic excitation trajectory."""
+    if tool_envelope is not None:
+        bare_plan = build_d2_plan(cfg, calib, speed_tier=speed_tier, cycles=cycles, tool_envelope=None)
+        env_tool = ArmKinematicEnv(cfg, calib, tool_envelope=tool_envelope)
+        if _plan_clears_tool_envelope(cfg, env_tool, bare_plan):
+            return bare_plan
+        return _synthesize_d2_fourier_plan(
+            cfg,
+            calib,
+            env=env_tool,
+            regime="dynamic_d2_fourier",
+            recipe_path="configs/payloads.yaml",
+            speed_tier=speed_tier,
+            cycles=cycles,
+            dt_s=DEFAULT_SERVO_DT_S,
+            seed_base=20261117,
+            max_excursion_rad=0.48,
+            transition_start_q=np.asarray(tool_envelope.park_q_rad, dtype=np.float64),
+        )
     return _synthesize_d2_fourier_plan(
         cfg,
         calib,

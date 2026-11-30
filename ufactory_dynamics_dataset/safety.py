@@ -133,6 +133,14 @@ def assert_controller_healthy(arm: Any) -> None:
         raise SafetyGateError(f"unexpected controller state={state} (err={err_code}, warn={warn_code})")
 
 
+def is_ft_sensor_enabled(arm: Any) -> bool:
+    """Non-intrusively check cached controller F/T sensor enable state (avoids SERVO_R16B)."""
+    raw_flag = getattr(arm, "ft_sensor_is_enable", None)
+    if raw_flag is None:
+        raw_flag = getattr(getattr(arm, "_arm", None), "ft_sensor_is_enable", False)
+    return bool(raw_flag)
+
+
 def read_ft_sensor_snapshot(arm: Any) -> dict[str, Any]:
     """Read F/T sensor enable state, identity, and controller load/zero config (read-only)."""
     inner = getattr(arm, "_arm", arm)
@@ -169,9 +177,7 @@ def read_ft_sensor_snapshot(arm: Any) -> dict[str, Any]:
         "serial_number": str(sn_res[1] or "").strip().rstrip("\x00"),
         "firmware_version": str(ver_res[1] or "").strip().rstrip("\x00"),
         "mode": int(ft_mode),
-        "error_code": (
-            [int(v) for v in ft_error] if isinstance(ft_error, (list, tuple)) else int(ft_error)
-        ),
+        "error_code": ([int(v) for v in ft_error] if isinstance(ft_error, (list, tuple)) else int(ft_error)),
         "controller_ft_config": cfg_dict,
     }
 
@@ -183,6 +189,8 @@ def run_gate0_check(
     *,
     expected_tcp_load: tuple[float, Sequence[float]] | None = None,
     require_ft_sensor: bool = False,
+    forbid_ft_sensor: bool = False,
+    max_tcp_offset_xyz_mm: float | None = None,
 ) -> HardwareSnapshot:
     """Gate 0: read-only identity, calibration binding, health, and payload/sensor verification."""
     assert_controller_healthy(arm)
@@ -220,14 +228,19 @@ def run_gate0_check(
                 f"Gate 0 tcp_load mismatch: hw={load_raw!r} != expected={[float(exp_m), list(exp_com)]!r}"
             )
 
+    if require_ft_sensor and forbid_ft_sensor:
+        raise SafetyGateError("Gate 0 invalid configuration: require_ft_sensor and forbid_ft_sensor")
+    if forbid_ft_sensor and is_ft_sensor_enabled(arm):
+        raise SafetyGateError(
+            "Gate 0: controller reports an enabled F/T sensor; "
+            "disable/detach AI1500 before direct-payload capture"
+        )
     if require_ft_sensor:
         ft_snap = read_ft_sensor_snapshot(arm)
         ft_err = ft_snap["error_code"]
         has_err = any(x != 0 for x in ft_err) if isinstance(ft_err, list) else int(ft_err) != 0
         if not ft_snap["enabled"] or has_err:
-            raise SafetyGateError(
-                f"Gate 0 F/T sensor unhealthy: enabled={ft_snap['enabled']}, err={ft_err}"
-            )
+            raise SafetyGateError(f"Gate 0 F/T sensor unhealthy: enabled={ft_snap['enabled']}, err={ft_err}")
 
     grav = np.asarray(getattr(arm, "gravity_direction", [0.0, 0.0, -1.0]), dtype=np.float64)
     if grav.shape != (3,) or np.max(np.abs(grav - np.array([0.0, 0.0, -1.0]))) > 1e-4:
@@ -244,6 +257,13 @@ def run_gate0_check(
         raise SafetyGateError(f"Gate 0 get_servo_angle failed code={code_q}")
     q_init = np.asarray(angles[: cfg.dof], dtype=np.float64)
     tcp_offset = read_tcp_offset(arm).tolist()
+    if max_tcp_offset_xyz_mm is not None:
+        xyz_norm = float(np.linalg.norm(np.asarray(tcp_offset[:3], dtype=np.float64)))
+        if xyz_norm > float(max_tcp_offset_xyz_mm):
+            raise SafetyGateError(
+                f"Gate 0 non-zero tcp_offset translation {tcp_offset[:3]} "
+                f"(norm={xyz_norm:.2f} mm > {max_tcp_offset_xyz_mm:.2f} mm); clear residual tool tcp_offset"
+            )
 
     temps_raw = getattr(arm, "temperatures", None)
     temps = [float(x) for x in temps_raw[: cfg.dof]] if temps_raw is not None else []
@@ -293,6 +313,10 @@ def run_gate1_preflight(
     q0 = np.asarray(q_initial, dtype=np.float64).reshape(cfg.dof) if q_initial is not None else rest_q.copy()
     chunks: list[np.ndarray] = []
 
+    q_dyn_rne: np.ndarray | None = None
+    qd_dyn_rne: np.ndarray | None = None
+    qdd_dyn_rne: np.ndarray | None = None
+
     if isinstance(plan, StaticPosePlan):
         if plan.move_speed_rad_s > MAX_STATIC_SWEEP_SPEED_RAD_S + 1e-9:
             raise SafetyGateError(f"S-regime speed {plan.move_speed_rad_s:.4f} exceeds 40 deg/s ceiling")
@@ -323,6 +347,7 @@ def run_gate1_preflight(
         tier = cfg.speed_tiers[plan.speed_tier]
         chunks.append(_sample_linear_segment(q0, plan.q_start, MAX_STATIC_SWEEP_SPEED_RAD_S, dt_s))
         _, q_dyn, qd_dyn, qdd_dyn, _ = plan.sample_stream(dt_s)
+        q_dyn_rne, qd_dyn_rne, qdd_dyn_rne = q_dyn, qd_dyn, qdd_dyn
         max_vel_obs = float(np.max(np.abs(qd_dyn)))
         max_acc_obs = float(np.max(np.abs(qdd_dyn)))
         qddd_dyn = np.diff(qdd_dyn, axis=0) / dt_s
@@ -357,7 +382,7 @@ def run_gate1_preflight(
         min_floor = min(min_floor, res["min_floor_distance_m"])
         min_z = min(min_z, res["min_link_z_m"])
 
-    return {
+    report: dict[str, Any] = {
         "passed": True,
         "samples_checked": int(len(stream)),
         "dt_s": dt_s,
@@ -369,6 +394,32 @@ def run_gate1_preflight(
         "max_jerk_limit_rad_s3": max_jerk_limit,
         "program_sha256": plan.program_sha256,
     }
+
+    if (
+        tool_envelope is not None
+        and tool_envelope.mount_mode == "direct_flange"
+        and tool_envelope.total_mass_kg > 0.0
+    ):
+        stride = max(1, int(round(0.02 / max(dt_s, 1e-4))))
+        rne_stat = env.max_rne_torque_utilization(stream[::stride])
+        best_rne = rne_stat
+        if q_dyn_rne is not None and qd_dyn_rne is not None and qdd_dyn_rne is not None:
+            rne_dyn = env.max_rne_torque_utilization(
+                q_dyn_rne[::stride], qd_dyn_rne[::stride], qdd_dyn_rne[::stride]
+            )
+            if rne_dyn["max_utilization"] > best_rne["max_utilization"]:
+                best_rne = rne_dyn
+        report["peak_rne_torque_utilization"] = float(best_rne["max_utilization"])
+        report["peak_rne_joint"] = int(best_rne["worst_joint"])
+        report["peak_rne_torque_nm"] = float(best_rne["peak_torque_nm"])
+        if float(best_rne["max_utilization"]) > tool_envelope.max_rne_torque_utilization:
+            raise SafetyGateError(
+                f"Gate 1 RNE torque utilization {best_rne['max_utilization'] * 100:.1f}% "
+                f"(J{best_rne['worst_joint']}={best_rne['peak_torque_nm']:.2f} Nm) exceeds limit "
+                f"{tool_envelope.max_rne_torque_utilization * 100:.1f}%"
+            )
+
+    return report
 
 
 def _wait_for_simulation_flag(arm: Any, target: bool, timeout_s: float = 4.0) -> None:
@@ -455,12 +506,20 @@ def run_gate2_sdk_sim(
     preflight_report: dict[str, Any],
     expected_tcp_load: tuple[float, Sequence[float]] | None = None,
     require_ft_sensor: bool = False,
+    forbid_ft_sensor: bool = False,
+    max_tcp_offset_xyz_mm: float | None = None,
 ) -> dict[str, Any]:
     """Gate 2: execute full or representative trajectory inside controller simulation (sdk-sim)."""
     if not preflight_report.get("passed"):
         raise SafetyGateError("Gate 2 refused: Gate 1 preflight did not pass")
     snap = run_gate0_check(
-        arm, cfg, calib, expected_tcp_load=expected_tcp_load, require_ft_sensor=require_ft_sensor
+        arm,
+        cfg,
+        calib,
+        expected_tcp_load=expected_tcp_load,
+        require_ft_sensor=require_ft_sensor,
+        forbid_ft_sensor=forbid_ft_sensor,
+        max_tcp_offset_xyz_mm=max_tcp_offset_xyz_mm,
     )
     q_phys_before = snap.q_initial.copy()
 
@@ -616,29 +675,32 @@ def has_passed_dataset(
     *,
     datasets_root=None,
     regime_root: Path | None = None,
+    payload_id: str = "0kg",
 ) -> bool:
-    """Return True when at least one QA-PASS dataset exists for ``(robot, regime, speed_tier)``."""
+    """Return True when at least one QA-PASS dataset exists for ``(robot, payload, regime, speed_tier)``."""
     import json
 
-    root = (
-        regime_root
-        if regime_root is not None
-        else (datasets_root if datasets_root is not None else DATASETS_ROOT)
-        / f"{cfg.name}_{cfg.expected_sn}"
-        / regime
-    )
-    if not root.is_dir():
-        return False
-    for run_dir in root.iterdir():
-        mpath = run_dir / "manifest.json"
-        if not mpath.is_file():
+    base_root = Path(datasets_root) if datasets_root is not None else DATASETS_ROOT
+    if regime_root is not None:
+        roots = [regime_root]
+    else:
+        roots = [base_root / f"{cfg.name}_{cfg.expected_sn}" / str(payload_id) / regime]
+        if str(payload_id) == "0kg":
+            roots.append(base_root / f"{cfg.name}_{cfg.expected_sn}" / regime)
+
+    for root in roots:
+        if not root.is_dir():
             continue
-        try:
-            meta = json.loads(mpath.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        if meta.get("qa_status") == "PASS" and meta.get("speed_tier") == speed_tier:
-            return True
+        for run_dir in root.iterdir():
+            mpath = run_dir / "manifest.json"
+            if not mpath.is_file():
+                continue
+            try:
+                meta = json.loads(mpath.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if meta.get("qa_status") == "PASS" and meta.get("speed_tier") == speed_tier:
+                return True
     return False
 
 
@@ -654,8 +716,11 @@ def authorize_real_motion(
     require_tier_progression: bool = True,
     datasets_root=None,
     regime_root: Path | None = None,
+    payload_id: str = "0kg",
     expected_tcp_load: tuple[float, Sequence[float]] | None = None,
     require_ft_sensor: bool = False,
+    forbid_ft_sensor: bool = False,
+    max_tcp_offset_xyz_mm: float | None = None,
 ) -> MotionApproval:
     """Gate 3: issue unforgeable MotionApproval only after Gate 0-2 and --confirm-real."""
     if not confirm_real:
@@ -674,14 +739,25 @@ def authorize_real_motion(
     if require_tier_progression and isinstance(plan, DynamicTrajectoryPlan):
         prior = {"med": "low", "high": "med"}.get(tier)
         if prior is not None and not has_passed_dataset(
-            cfg, plan.regime, prior, datasets_root=datasets_root, regime_root=regime_root
+            cfg,
+            plan.regime,
+            prior,
+            datasets_root=datasets_root,
+            regime_root=regime_root,
+            payload_id=payload_id,
         ):
             raise SafetyGateError(
                 f"Gate 3 refused: {plan.regime} tier={tier!r} requires a QA-PASS {prior!r} dataset first"
             )
 
     snap = run_gate0_check(
-        arm, cfg, calib, expected_tcp_load=expected_tcp_load, require_ft_sensor=require_ft_sensor
+        arm,
+        cfg,
+        calib,
+        expected_tcp_load=expected_tcp_load,
+        require_ft_sensor=require_ft_sensor,
+        forbid_ft_sensor=forbid_ft_sensor,
+        max_tcp_offset_xyz_mm=max_tcp_offset_xyz_mm,
     )
     return MotionApproval(
         robot=cfg.name,

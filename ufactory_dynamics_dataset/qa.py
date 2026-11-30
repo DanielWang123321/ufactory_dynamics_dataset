@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import math
 import re
 import shutil
@@ -11,9 +12,9 @@ from typing import Any
 
 import numpy as np
 
-from .calibration import ArmKinematicEnv, KinematicsCalibration
+from .calibration import ArmKinematicEnv, KinematicsCalibration, ToolEnvelopeSpec
 from .cleaning import iter_contiguous_segments
-from .config import RobotConfig
+from .config import DATASETS_ROOT, RobotConfig
 from .schema import SCHEMA_VERSION, DatasetSummary
 
 HISTORICAL_REPORTS_ROOT = Path("/home/uf/Desktop/dev/ufactory_mujoco/reports")
@@ -129,6 +130,82 @@ def _fit_ft_gravity_identification(
     return out
 
 
+def _load_bare_s1_means(
+    cfg: RobotConfig,
+    *,
+    bare_datasets_root: Path = DATASETS_ROOT,
+) -> dict[str, tuple[np.ndarray, np.ndarray]] | None:
+    """Load frozen 0 kg bare-flange S1 per-pose torque and current means for payload cross-check."""
+    unit_root = bare_datasets_root / f"{cfg.name}_{cfg.expected_sn}"
+    candidates = sorted((unit_root / "0kg" / "static_s1_20poses").glob("*/summary.json"))
+    if not candidates:
+        candidates = sorted((unit_root / "static_s1_20poses").glob("*/summary.json"))
+    if not candidates:
+        return None
+    data = json.loads(candidates[-1].read_text(encoding="utf-8"))
+    out: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    for seg in data.get("segments", []):
+        sid = str(seg["segment_id"])
+        out[sid] = (
+            np.asarray(seg["tau_mean_nm"], dtype=np.float64),
+            np.asarray(seg["current_mean_a"], dtype=np.float64),
+        )
+    return out if out else None
+
+
+def _evaluate_loaded_s1_gravity_delta(
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    payload_spec: ToolEnvelopeSpec,
+    seg_summaries: list[dict[str, Any]],
+    *,
+    bare_datasets_root: Path = DATASETS_ROOT,
+) -> dict[str, Any] | None:
+    """Compare loaded S1 static torque delta against analytical ``-J_com(q)^T m g``."""
+    bare = _load_bare_s1_means(cfg, bare_datasets_root=bare_datasets_root)
+    if not bare:
+        return None
+    env = ArmKinematicEnv(cfg, calib)
+    com_m = [v * 1e-3 for v in payload_spec.total_com_flange_mm]
+    nom_mass = float(payload_spec.external_mass_kg)
+
+    unit_rows: list[np.ndarray] = []
+    meas_rows: list[np.ndarray] = []
+    cur_deltas: list[np.ndarray] = []
+    for item in seg_summaries:
+        sid = str(item["segment_id"])
+        if sid not in bare:
+            continue
+        q_k = np.asarray(item["q_mean_rad"], dtype=np.float64)
+        tau_loaded = np.asarray(item["tau_mean_nm"], dtype=np.float64)
+        cur_loaded = np.asarray(item["current_mean_a"], dtype=np.float64)
+        tau_bare, cur_bare = bare[sid]
+        unit_rows.append(env.payload_gravity_torque(q_k, 1.0, com_m))
+        meas_rows.append(tau_loaded - tau_bare)
+        cur_deltas.append(cur_loaded - cur_bare)
+
+    if not unit_rows:
+        return None
+    u_mat = np.vstack(unit_rows)
+    m_mat = np.vstack(meas_rows)
+    c_mat = np.vstack(cur_deltas)
+    denom = float(np.sum(u_mat * u_mat))
+    m_est = float(np.sum(u_mat * m_mat) / denom) if denom > 1e-12 else 0.0
+    pred_mat = nom_mass * u_mat
+    diffs = np.linalg.norm(m_mat - pred_mat, axis=1)
+    ratio = m_est / nom_mass if nom_mass > 1e-9 else 0.0
+    return {
+        "available": True,
+        "pose_count": len(unit_rows),
+        "nominal_mass_kg": nom_mass,
+        "estimated_payload_mass_kg": m_est,
+        "mass_ratio": ratio,
+        "mean_pose_l2_diff_nm": float(np.mean(diffs)),
+        "max_pose_l2_diff_nm": float(np.max(diffs)),
+        "current_delta_rms_a": float(np.sqrt(np.mean(c_mat * c_mat))),
+    }
+
+
 def evaluate_dataset_qa(
     cfg: RobotConfig,
     regime: str,
@@ -138,6 +215,8 @@ def evaluate_dataset_qa(
     allow_subset: bool = False,
     target_hz: int = 250,
     calib: KinematicsCalibration | None = None,
+    payload_spec: ToolEnvelopeSpec | None = None,
+    bare_datasets_root: Path = DATASETS_ROOT,
 ) -> tuple[bool, DatasetSummary, dict[str, Any]]:
     """Compute per-segment summary and run dataset QA checks across stream and regime rules."""
     ts_all = np.asarray(arrays["timestamp_us"], dtype=np.int64)
@@ -301,27 +380,55 @@ def evaluate_dataset_qa(
                 failures.append(
                     f"S1 pose count {len(seg_summaries)} != 20 (subset smoke run cannot be promoted)"
                 )
-            hist = _load_historical_s1_means(cfg.expected_sn, dof, reports_root=historical_reports_root)
-            if hist is not None:
-                cur_means = {item["segment_id"]: np.asarray(item["tau_mean_nm"]) for item in seg_summaries}
-                common = sorted(set(cur_means) & set(hist), key=lambda x: int(x) if x.isdigit() else 999)
-                diffs = [float(np.linalg.norm(cur_means[k] - hist[k])) for k in common]
-                max_diff = max(diffs, default=0.0)
-                mean_diff = float(np.mean(diffs)) if diffs else 0.0
-                xcheck_ok = bool(common) and max_diff <= 1.0 and mean_diff <= 0.35
-                qa_checks["historical_s1_cross_check_passed"] = xcheck_ok
-                regime_metrics["historical_s1_cross_check"] = {
-                    "available": True,
-                    "pose_count": len(common),
-                    "max_pose_l2_diff_nm": max_diff,
-                    "mean_pose_l2_diff_nm": mean_diff,
-                }
-                if not xcheck_ok:
-                    failures.append(
-                        f"S1 historical L2 diff max={max_diff:.4f} (<=1.0), mean={mean_diff:.4f} (<=0.35) Nm"
+            if payload_spec is not None and payload_spec.external_mass_kg > 0.0:
+                if calib is not None:
+                    p_chk = _evaluate_loaded_s1_gravity_delta(
+                        cfg,
+                        calib,
+                        payload_spec,
+                        seg_summaries,
+                        bare_datasets_root=bare_datasets_root,
                     )
+                    if p_chk is not None:
+                        mass_ok = 0.75 <= float(p_chk["mass_ratio"]) <= 1.25
+                        qa_checks["payload_s1_mass_check_passed"] = mass_ok
+                        regime_metrics["payload_s1_gravity_check"] = p_chk
+                        if not mass_ok:
+                            failures.append(
+                                f"S1 payload gravity mass check failed: "
+                                f"estimated={p_chk['estimated_payload_mass_kg']:.3f} kg "
+                                f"vs nominal={p_chk['nominal_mass_kg']:.3f} kg "
+                                f"(ratio={p_chk['mass_ratio']:.3f} outside [0.75, 1.25])"
+                            )
+                    else:
+                        regime_metrics["payload_s1_gravity_check"] = {"available": False}
+                else:
+                    regime_metrics["payload_s1_gravity_check"] = {"available": False}
             else:
-                regime_metrics["historical_s1_cross_check"] = {"available": False}
+                hist = _load_historical_s1_means(cfg.expected_sn, dof, reports_root=historical_reports_root)
+                if hist is not None:
+                    cur_means = {
+                        item["segment_id"]: np.asarray(item["tau_mean_nm"]) for item in seg_summaries
+                    }
+                    common = sorted(set(cur_means) & set(hist), key=lambda x: int(x) if x.isdigit() else 999)
+                    diffs = [float(np.linalg.norm(cur_means[k] - hist[k])) for k in common]
+                    max_diff = max(diffs, default=0.0)
+                    mean_diff = float(np.mean(diffs)) if diffs else 0.0
+                    xcheck_ok = bool(common) and max_diff <= 1.0 and mean_diff <= 0.35
+                    qa_checks["historical_s1_cross_check_passed"] = xcheck_ok
+                    regime_metrics["historical_s1_cross_check"] = {
+                        "available": True,
+                        "pose_count": len(common),
+                        "max_pose_l2_diff_nm": max_diff,
+                        "mean_pose_l2_diff_nm": mean_diff,
+                    }
+                    if not xcheck_ok:
+                        failures.append(
+                            f"S1 historical L2 diff max={max_diff:.4f} (<=1.0), "
+                            f"mean={mean_diff:.4f} (<=0.35) Nm"
+                        )
+                else:
+                    regime_metrics["historical_s1_cross_check"] = {"available": False}
 
         if regime == "ft_static_24poses":
             full_ft_s1 = len(seg_summaries) == 24

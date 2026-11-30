@@ -4,7 +4,7 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-Real-robot bare-flange kinematic calibrations and ~`248.5 Hz` joint dynamics benchmark dataset across all five UFACTORY robotic arms (`lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850`), plus a ~`198.4 Hz` 6-axis Force/Torque (`AI1500`) multi-payload reference suite on `xarm6`. The repository contains **50 bare-flange runs** (`datasets/`, `620,190` frames, ~`271 MB`) and **9 F/T multi-payload runs** (`datasets_ft/`, `0kg / 1kg / 3kg`, `71,270` frames, ~`71 MB`), stored in the simulator-agnostic **Dataset Schema v1.0** for inertial/friction identification, F/T gravity/wrench validation, and sim-to-real benchmarking (e.g., `ufactory_mujoco`, `ufactory_genesis`, Pinocchio, Isaac Lab, or Drake).
+Real-robot kinematic calibrations and ~`248.5 Hz` joint dynamics benchmark dataset across all five UFACTORY robotic arms (`lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850`) under bare-flange (`0kg`) and direct-flange payload configurations (`1kg`, extensible to `3kg` / `0.5kg`), plus a ~`198.4 Hz` 6-axis Force/Torque (`AI1500`) multi-payload reference suite on `xarm6`. The repository currently contains **60 joint-dynamics runs** (`datasets/`, `50` bare-flange `0kg` + `10` `xarm6 1kg`, `744,299` frames, ~`305 MB`) and **9 F/T multi-payload runs** (`datasets_ft/`, `0kg / 1kg / 3kg`, `71,270` frames, ~`71 MB`), stored in the simulator-agnostic **Dataset Schema v1.0** for inertial/friction identification, payload and F/T gravity/wrench validation, and sim-to-real benchmarking (e.g., `ufactory_mujoco`, `ufactory_genesis`, Pinocchio, Isaac Lab, or Drake).
 
 ---
 
@@ -53,11 +53,15 @@ Install the package from the repository root (`python -m pip install -e .`), the
 ```python
 from ufactory_dynamics_dataset.schema import load_dataset
 
-ds = load_dataset("datasets/xarm6_XI130505L56A01/dynamic_d2_fourier/high_20261119_085116")
+ds = load_dataset("datasets/xarm6_XI130505L56A01/0kg/dynamic_d2_fourier/high_20261119_085116")
 # Automatically validates Schema v1.0 and qa_status == "PASS"
 t_s = (ds.timestamp_us - ds.timestamp_us[0]) * 1e-6
 q, qd, qdd = ds.q, ds.qd_filt, ds.qdd_filt
 tau, current, cmd_q = ds.estimated_tau, ds.actual_current, ds.cmd_q
+
+# Direct-flange payload runs live alongside 0kg under datasets/<robot>_<SN>/<payload_id>/
+ds_1kg = load_dataset("datasets/xarm6_XI130505L56A01/1kg/static_s1_20poses/static_s1_20poses_20261130_081142")
+payload_meta = ds_1kg.manifest.payload_config
 
 # Loading a 6-axis F/T multi-payload run exposes (N, 6) wrench arrays [Fx, Fy, Fz, Tx, Ty, Tz]
 ds_ft = load_dataset("datasets_ft/xarm6_XI130505L56A01_AI15000626001F/3kg/ft_static_24poses/ft_static_24poses_20261119_094310")
@@ -68,7 +72,7 @@ ft_raw, ft_ext = ds_ft.ft_raw, ds_ft.ft_ext
 
 ## 2. Covered Robots & Per-Unit Kinematic Calibrations
 
-All 50 runs under `datasets/` were captured in a **bare-flange configuration** (no end-effector attached). Prior to recording, the controller configuration was verified on hardware as `tcp_load = [0.0, [0.0, 0.0, 0.0]]`, `gravity_direction = [0.0, 0.0, -1.0]`, `report_tau_or_i = 0`, and `is_simulation_robot = false`:
+All runs under `datasets/` are organized by payload tier (`datasets/<robot>_<SN>/<payload_id>/<regime>/<run_id>/`). Bare-flange (`0kg`, 50 runs) sets `tcp_load = [0.0, [0.0, 0.0, 0.0]]`; direct-flange payload runs (`1kg` / `3kg`, configured in [`configs/payloads.yaml`](configs/payloads.yaml)) bolt solid steel cylinders directly to the tool flange with matching `tcp_load`, zero translational `tcp_offset`, F/T sensor disabled (`~248.5 Hz`), `gravity_direction = [0.0, 0.0, -1.0]`, `report_tau_or_i = 0`, and `is_simulation_robot = false`:
 
 | Robot | DOF | Variant Key | Serial Number (`SN`) | Firmware | Kinematic Calibration File | Calibration & Hardware Notes |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -95,6 +99,16 @@ $$\tau = \left(M(q) + \mathrm{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} +
 | `D1` | `dynamic_d1_ptp` | 3 (`low`/`med`/`high`) | `Mode 1` (`250 Hz` `set_servo_angle_j`), quintic polynomial PTP sweeps with zero boundary $\dot{q}=\ddot{q}=0$ (speed tiers in [`configs/robots.yaml`](configs/robots.yaml)) | `'d1_seg{0..4}'` & `'d1_seg{0..4}_hold'` | Transient inertial torque $(M(q)+\mathrm{diag}(I_a))\ddot{q}$ & viscous damping |
 | `D2` | `dynamic_d2_fourier` | 3 (`low`/`med`/`high`) | `Mode 1` (`250 Hz` `set_servo_angle_j`), zero-boundary 5-harmonic finite Fourier excitation (3 continuous `10 s` cycles) | `'cycle_0'`–`'cycle_2'` | Mass matrix $M(q)$, rotor reflected inertia $I_a$, Coriolis/centrifugal $C(q,\dot{q})\dot{q}$ & linear damping |
 
+### Direct-Flange Payload Configurations (`configs/payloads.yaml`)
+
+Direct-flange payload runs bolt cylindrical steel weights directly onto the bare ISO tool flange (no `AI1500` F/T sensor, preserving the full ~`248.5 Hz` stream) and verify 3D cylinder collision clearance (`+5 mm` radial/axial padding) and rigid-body RNE torque utilization (`<= 85%`) offline before execution (`lite6`, rated `0.6 kg`, is excluded from `1kg / 3kg`):
+
+| Payload ID | Cylinder Geometry | Flange CoM (`mm`) | Analytical Principal Inertia $[I_{xx}, I_{yy}, I_{zz}]$ ($\mathrm{kg\cdot m^2}$) | Currently Captured Units (`datasets/INDEX.json`) |
+| --- | --- | --- | --- | --- |
+| `0kg` | Bare flange (no payload) | `[0.0, 0.0, 0.0]` | `[0, 0, 0]` | `lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850` (10 runs each) |
+| `1kg` | `1.000 kg` steel cylinder (`h=26 mm, d=80 mm`, ref `~0.970 kg`) | `[0.0, 0.0, 13.0]` | `[4.5633e-4, 4.5633e-4, 8.0000e-4]` | `xarm6` (10 runs: `S1/S2/Q1/Q2/D1×3/D2×3`, `124,109` frames, `20.6 MB`, S1 `m_est = 1.0038 kg`) |
+| `3kg` | `3.000 kg` steel cylinder (`h=42 mm, d=110 mm`, ref `~3.027 kg`) | `[0.0, 0.0, 21.0]` | `[2.7098e-3, 2.7098e-3, 4.5375e-3]` | Configured & preflight-verified for `xarm5/6/7/uf850` (pending hardware swap) |
+
 ### 6-Axis Force/Torque (`AI1500`) Multi-Payload Suite (`datasets_ft/`, 9 Runs)
 
 Captured on `xarm6` (`SN=XI130505L56A01`, `v2.8.2`) with a UFACTORY `AI1500` 6-axis F/T sensor (`SN=AI15000626001F`, `v1.1.1`, `0.600 kg`, `h=58.6 mm`, `d=77.6 mm`, directly bolted without an adapter plate). Enabling the F/T sensor lowers the controller TCP `30000` reporting rate from ~`248.5 Hz` to ~**`198.4 Hz`** (`dt ≈ 5.04 ms`), so all `Mode 1` F/T trajectories stream at `200 Hz` (`dt = 5 ms`) and are verified offline against the worst-case `3kg` 3D collision envelope ([`configs/ft_payloads.yaml`](configs/ft_payloads.yaml)):
@@ -109,7 +123,7 @@ Captured on `xarm6` (`SN=XI130505L56A01`, `v2.8.2`) with a UFACTORY `AI1500` 6-a
 
 ## 4. Dataset Format (Schema v1.0)
 
-The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs all 50 bare-flange runs, and [`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) catalogs all 9 F/T multi-payload runs (relative paths, frame counts, measured sampling rates, and SHA-256 checksums). Each run directory (`datasets/<robot>_<SN>/<regime>/<run_id>/` or `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`) contains:
+The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs all 60 joint-dynamics runs (`0kg` bare-flange + direct-flange payloads, each tagged with `payload_id`), and [`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) catalogs all 9 F/T multi-payload runs (relative paths, frame counts, measured sampling rates, and SHA-256 checksums). Each run directory (`datasets/<robot>_<SN>/<payload_id>/<regime>/<run_id>/` or `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`) contains:
 
 - **`manifest.json`**: Run metadata (`robot_key`, `dof`, `serial_number`, `firmware`, `calibration_path` + `calibration_sha256`, `controller_config`, start/end joint motor temperatures `thermal_snapshot`, `sampling_stats`, `firmware_notes`, `qa_status`).
 - **`summary.json`**: Per-`segment_id` statistics and trajectory-specific validation metrics.
@@ -155,13 +169,13 @@ ufactory_dynamics_dataset/
 ├── README.md                       # English documentation (Dataset Schema v1.0 & usage guide)
 ├── README_ZH.md                    # Simplified Chinese documentation
 ├── pyproject.toml                  # Python package metadata and CLI entry points
-├── datasets/                       # 50 validated bare-flange runs (5 arms × 10 trajectories) and INDEX.json
+├── datasets/                       # 60 validated 250 Hz runs (<robot>_<SN>/<payload_id>/...) and INDEX.json
 ├── datasets_ft/                    # 9 validated 200 Hz AI1500 F/T runs (xarm6, 0/1/3 kg) and INDEX.json
 ├── calibrations/                   # Per-unit kinematic calibration YAMLs (Schema v1)
-├── configs/                        # Robot safety envelopes, F/T payload configs, S1 poses & firmware notes
+├── configs/                        # Robot safety envelopes, direct & F/T payload configs, S1 poses & firmware notes
 ├── assets/                         # Minimal headless MJCFs and collision meshes (incl. AI1500 hull STL)
 ├── ufactory_dynamics_dataset/      # Schema v1 loader, TCP 30000 collector, safety checks & QA tools
-└── tests/                          # Offline unit test suite (24 tests)
+└── tests/                          # Offline unit test suite (29 tests)
 ```
 
 ---
@@ -183,8 +197,9 @@ For real-robot operations, collection scripts automatically verify controller st
 | --- | --- | --- |
 | `dataset-index` | Validate all runs under `datasets/` and regenerate `datasets/INDEX.json` | No |
 | `dataset-qa <run_dir> [--promote]` | Run offline data quality checks on a capture directory (with `--promote`, archive passing runs to `datasets/`) | No |
-| `traj-preflight --robot all --regime all [--ft]` | Offline joint limit, self-collision, floor clearance, and Cartesian speed preflight (`--ft` checks `0/1/3 kg` 3D tool envelopes) | No |
+| `traj-preflight --robot all --regime all [--payload all \| --ft]` | Offline joint limit, self-collision, floor clearance, Cartesian speed & RNE torque preflight (`--payload` checks direct-flange cylinders; `--ft` checks `AI1500` envelopes) | No |
 | `calib-sync --robot <r> [--ip <ip>] [--verify-only \| --export]` | Export per-unit kinematic calibration from the controller (`--export`) or verify SN, checksum, and FK (`--verify-only`) | Yes |
 | `rt-probe --robot <r> [--ip <ip>] --read-only` | Passively inspect TCP `30000` packet rate and timing jitter | Yes |
-| `collect-static` / `collect-sweep` / `collect-dynamic` | Execute bare-flange `S` / `Q` / `D` captures with preflight, `sdk-sim` dry-run, hardware verification, and `--confirm-real` | Yes |
+| `collect-static` / `collect-sweep` / `collect-dynamic` | Execute bare-flange (`0kg`) `S` / `Q` / `D` captures with preflight, `sdk-sim` dry-run, hardware verification, and `--confirm-real` | Yes |
+| `collect-payload --robot <r> --payload <1kg\|3kg> --regime all --confirm-real` | Execute `250 Hz` direct-flange payload `S` / `Q` / `D` captures with 3D cylinder collision + RNE torque preflight, `sdk-sim`, and `S1` gravity-delta mass QA | Yes |
 | `collect-ft --robot xarm6 --payload <0kg\|1kg\|3kg> --regime all --confirm-real` | Execute `200 Hz` F/T static (24 poses) and dynamic (`low`/`med`) captures with 3D payload envelope verification | Yes |

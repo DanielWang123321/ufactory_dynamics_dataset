@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at_utc": "2026-11-19T09:46:12.523830+00:00",
-  "total_runs": 50,
+  "generated_at_utc": "2026-11-30T08:31:01.999933+00:00",
+  "total_runs": 60,
   "robots": {
     "lite6": {
       "robot_name": "lite6",
@@ -10,7 +10,10 @@
       "dof": 6,
       "calibration_path": "calibrations/lite6_kinematics_241B56.yaml",
       "calibration_sha256": "e2bdc736f772f2abf4306966329787ff6422aaf1070562313491ec149fa7dcfe",
-      "run_count": 10
+      "run_count": 10,
+      "payloads": [
+        "0kg"
+      ]
     },
     "uf850": {
       "robot_name": "uf850",
@@ -19,7 +22,10 @@
       "dof": 6,
       "calibration_path": "calibrations/uf850_kinematics_F54B07.yaml",
       "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
-      "run_count": 10
+      "run_count": 10,
+      "payloads": [
+        "0kg"
+      ]
     },
     "xarm5": {
       "robot_name": "xarm5",
@@ -28,7 +34,10 @@
       "dof": 5,
       "calibration_path": "calibrations/xarm5_kinematics_D43A02.yaml",
       "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
-      "run_count": 10
+      "run_count": 10,
+      "payloads": [
+        "0kg"
+      ]
     },
     "xarm6": {
       "robot_name": "xarm6",
@@ -37,7 +46,11 @@
       "dof": 6,
       "calibration_path": "calibrations/xarm6_kinematics_L56A01.yaml",
       "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
-      "run_count": 10
+      "run_count": 20,
+      "payloads": [
+        "0kg",
+        "1kg"
+      ]
     },
     "xarm7": {
       "robot_name": "xarm7",
@@ -46,7 +59,10 @@
       "dof": 7,
       "calibration_path": "calibrations/xarm7_kinematics_F56A0C.yaml",
       "calibration_sha256": "83617b75f550f431c4f54cead38bae80592b68202c1f04ca73ab377d127d8ab9",
-      "run_count": 10
+      "run_count": 10,
+      "payloads": [
+        "0kg"
+      ]
     }
   },
   "runs": [
@@ -58,7 +74,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "high",
       "run_id": "high_20261118_030830",
-      "path": "datasets/lite6_LI100609241B56/dynamic_d1_ptp/high_20261118_030830",
+      "path": "datasets/lite6_LI100609241B56/0kg/dynamic_d1_ptp/high_20261118_030830",
       "frame_count": 2144,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "csv+npz",
@@ -82,7 +98,8 @@
           "sha256": "cc3df55553d7bb73b9cb921676aaec8772ccca35f47ea1fba9719694b13a1d43",
           "size_bytes": 14512
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "lite6",
@@ -92,7 +109,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "low",
       "run_id": "low_20261118_025711",
-      "path": "datasets/lite6_LI100609241B56/dynamic_d1_ptp/low_20261118_025711",
+      "path": "datasets/lite6_LI100609241B56/0kg/dynamic_d1_ptp/low_20261118_025711",
       "frame_count": 4070,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "csv+npz",
@@ -116,7 +133,8 @@
           "sha256": "580a1788d41513beb767ae69f3b0af89a780145c88f7c15114848af4b611b4a0",
           "size_bytes": 14497
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "lite6",
@@ -126,7 +144,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "med",
       "run_id": "med_20261118_025745",
-      "path": "datasets/lite6_LI100609241B56/dynamic_d1_ptp/med_20261118_025745",
+      "path": "datasets/lite6_LI100609241B56/0kg/dynamic_d1_ptp/med_20261118_025745",
       "frame_count": 2395,
       "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
@@ -150,7 +168,8 @@
           "sha256": "98dffd1398abeddf5248d139a76bf3ceffb11500c0f5310e0218b9e38559dded",
           "size_bytes": 14531
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "lite6",
@@ -160,7 +179,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "high",
       "run_id": "high_20261118_031116",
-      "path": "datasets/lite6_LI100609241B56/dynamic_d2_fourier/high_20261118_031116",
+      "path": "datasets/lite6_LI100609241B56/0kg/dynamic_d2_fourier/high_20261118_031116",
       "frame_count": 7430,
       "actual_hz_median": 248.5089463220676,
       "storage_format": "csv+npz",
@@ -184,7 +203,8 @@
           "sha256": "bfada44cc5d505531731c614fd238c266ea8b224bc8287f306a51683554ba5a9",
           "size_bytes": 5168
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "lite6",
@@ -194,7 +214,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "low",
       "run_id": "low_20261118_030925",
-      "path": "datasets/lite6_LI100609241B56/dynamic_d2_fourier/low_20261118_030925",
+      "path": "datasets/lite6_LI100609241B56/0kg/dynamic_d2_fourier/low_20261118_030925",
       "frame_count": 7407,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "csv+npz",
@@ -218,7 +238,8 @@
           "sha256": "990156880171c45d7533944721a974658875dbe4cd0736338ab908ebaf322575",
           "size_bytes": 5141
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "lite6",
@@ -228,7 +249,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "med",
       "run_id": "med_20261118_031021",
-      "path": "datasets/lite6_LI100609241B56/dynamic_d2_fourier/med_20261118_031021",
+      "path": "datasets/lite6_LI100609241B56/0kg/dynamic_d2_fourier/med_20261118_031021",
       "frame_count": 7406,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "csv+npz",
@@ -252,7 +273,8 @@
           "sha256": "b1318af31cf34b92b645d94fcea9f6f6fb5643633c23a60fae5ce3f3f5792977",
           "size_bytes": 5152
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "lite6",
@@ -262,7 +284,7 @@
       "regime": "quasistatic_q1",
       "speed_tier": "quasistatic_2_5_10deg",
       "run_id": "quasistatic_q1_20261118_025116",
-      "path": "datasets/lite6_LI100609241B56/quasistatic_q1/quasistatic_q1_20261118_025116",
+      "path": "datasets/lite6_LI100609241B56/0kg/quasistatic_q1/quasistatic_q1_20261118_025116",
       "frame_count": 45527,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "npz",
@@ -282,7 +304,8 @@
           "sha256": "53d8254be899a256ae3946fecb048919781172993f356cbee6ebc25e133118ce",
           "size_bytes": 56962
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "lite6",
@@ -292,7 +315,7 @@
       "regime": "quasistatic_q2",
       "speed_tier": "quasistatic_2_5_10deg",
       "run_id": "quasistatic_q2_20261118_025623",
-      "path": "datasets/lite6_LI100609241B56/quasistatic_q2/quasistatic_q2_20261118_025623",
+      "path": "datasets/lite6_LI100609241B56/0kg/quasistatic_q2/quasistatic_q2_20261118_025623",
       "frame_count": 10453,
       "actual_hz_median": 248.5089463220676,
       "storage_format": "csv",
@@ -312,7 +335,8 @@
           "sha256": "912eb696c530bb932587306b592555ea1180a745413de6a0332a924a6a090c42",
           "size_bytes": 10034
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "lite6",
@@ -322,7 +346,7 @@
       "regime": "static_s1_20poses",
       "speed_tier": "static_le40deg",
       "run_id": "static_s1_20poses_20261118_023345",
-      "path": "datasets/lite6_LI100609241B56/static_s1_20poses/static_s1_20poses_20261118_023345",
+      "path": "datasets/lite6_LI100609241B56/0kg/static_s1_20poses/static_s1_20poses_20261118_023345",
       "frame_count": 14801,
       "actual_hz_median": 248.13895781637717,
       "storage_format": "csv",
@@ -342,7 +366,8 @@
           "sha256": "433264aae33e75b61950953060dad696b99cfb325183ba3db652f4101691048a",
           "size_bytes": 27065
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "lite6",
@@ -352,7 +377,7 @@
       "regime": "static_s2_grid",
       "speed_tier": "static_le40deg",
       "run_id": "static_s2_grid_20261118_024649",
-      "path": "datasets/lite6_LI100609241B56/static_s2_grid/static_s2_grid_20261118_024649",
+      "path": "datasets/lite6_LI100609241B56/0kg/static_s2_grid/static_s2_grid_20261118_024649",
       "frame_count": 22213,
       "actual_hz_median": 248.07740014884644,
       "storage_format": "npz",
@@ -372,7 +397,8 @@
           "sha256": "ad3fc851964fe7b7aebea4e3d0becd837bca0bcc04147130e9f36e92dff40c98",
           "size_bytes": 40507
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "uf850",
@@ -382,7 +408,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "high",
       "run_id": "high_20261118_035336",
-      "path": "datasets/uf850_FX851005F54B07/dynamic_d1_ptp/high_20261118_035336",
+      "path": "datasets/uf850_FX851005F54B07/0kg/dynamic_d1_ptp/high_20261118_035336",
       "frame_count": 2149,
       "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
@@ -406,7 +432,8 @@
           "sha256": "368255924601b0d209e464d11a21d3ab81020cc98ad1914f0ecb445456e94481",
           "size_bytes": 14707
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "uf850",
@@ -416,7 +443,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "low",
       "run_id": "low_20261118_035228",
-      "path": "datasets/uf850_FX851005F54B07/dynamic_d1_ptp/low_20261118_035228",
+      "path": "datasets/uf850_FX851005F54B07/0kg/dynamic_d1_ptp/low_20261118_035228",
       "frame_count": 4078,
       "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
@@ -440,7 +467,8 @@
           "sha256": "903bfda02de15ae63ea35cb3f7c93cbd9851524509b731e4f4624cd4f7cbb49d",
           "size_bytes": 14657
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "uf850",
@@ -450,7 +478,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "med",
       "run_id": "med_20261118_035303",
-      "path": "datasets/uf850_FX851005F54B07/dynamic_d1_ptp/med_20261118_035303",
+      "path": "datasets/uf850_FX851005F54B07/0kg/dynamic_d1_ptp/med_20261118_035303",
       "frame_count": 2401,
       "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
@@ -474,7 +502,8 @@
           "sha256": "9a9e140eb8194e411cebfa4c8530d6703de7628bc95934e6e244a184002fd035",
           "size_bytes": 14642
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "uf850",
@@ -484,7 +513,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "high",
       "run_id": "high_20261118_035626",
-      "path": "datasets/uf850_FX851005F54B07/dynamic_d2_fourier/high_20261118_035626",
+      "path": "datasets/uf850_FX851005F54B07/0kg/dynamic_d2_fourier/high_20261118_035626",
       "frame_count": 7423,
       "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
@@ -508,7 +537,8 @@
           "sha256": "c42be919c2c45de0db672ebca8b02ee40aa8e1cd429413d0e94515e61970b063",
           "size_bytes": 5204
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "uf850",
@@ -518,7 +548,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "low",
       "run_id": "low_20261118_035432",
-      "path": "datasets/uf850_FX851005F54B07/dynamic_d2_fourier/low_20261118_035432",
+      "path": "datasets/uf850_FX851005F54B07/0kg/dynamic_d2_fourier/low_20261118_035432",
       "frame_count": 7381,
       "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
@@ -542,7 +572,8 @@
           "sha256": "d1d1e398a62273e7ec020f9705e78a314e023b380e38ac15fec7fe2d89ddee3c",
           "size_bytes": 5217
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "uf850",
@@ -552,7 +583,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "med",
       "run_id": "med_20261118_035529",
-      "path": "datasets/uf850_FX851005F54B07/dynamic_d2_fourier/med_20261118_035529",
+      "path": "datasets/uf850_FX851005F54B07/0kg/dynamic_d2_fourier/med_20261118_035529",
       "frame_count": 7422,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "csv+npz",
@@ -576,7 +607,8 @@
           "sha256": "f93b28b4023c427f562c381006f523c3f3a2256a642164aef2057704285dc296",
           "size_bytes": 5179
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "uf850",
@@ -586,7 +618,7 @@
       "regime": "quasistatic_q1",
       "speed_tier": "quasistatic_2_5_10deg",
       "run_id": "quasistatic_q1_20261118_035031",
-      "path": "datasets/uf850_FX851005F54B07/quasistatic_q1/quasistatic_q1_20261118_035031",
+      "path": "datasets/uf850_FX851005F54B07/0kg/quasistatic_q1/quasistatic_q1_20261118_035031",
       "frame_count": 45501,
       "actual_hz_median": 248.5089463220676,
       "storage_format": "npz",
@@ -606,7 +638,8 @@
           "sha256": "d70058c39fab9c64d0e400fcef9ba0d32b12274b3dce24dc4ee970e95c2c5693",
           "size_bytes": 57203
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "uf850",
@@ -616,7 +649,7 @@
       "regime": "quasistatic_q2",
       "speed_tier": "quasistatic_2_5_10deg",
       "run_id": "quasistatic_q2_20261118_035138",
-      "path": "datasets/uf850_FX851005F54B07/quasistatic_q2/quasistatic_q2_20261118_035138",
+      "path": "datasets/uf850_FX851005F54B07/0kg/quasistatic_q2/quasistatic_q2_20261118_035138",
       "frame_count": 10477,
       "actual_hz_median": 248.5089463220676,
       "storage_format": "csv",
@@ -636,7 +669,8 @@
           "sha256": "93ce15eca277cc66e98030722434f3b1739755074db64152975df634896c8f51",
           "size_bytes": 10184
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "uf850",
@@ -646,7 +680,7 @@
       "regime": "static_s1_20poses",
       "speed_tier": "static_le40deg",
       "run_id": "static_s1_20poses_20261118_034150",
-      "path": "datasets/uf850_FX851005F54B07/static_s1_20poses/static_s1_20poses_20261118_034150",
+      "path": "datasets/uf850_FX851005F54B07/0kg/static_s1_20poses/static_s1_20poses_20261118_034150",
       "frame_count": 14853,
       "actual_hz_median": 248.38549428713364,
       "storage_format": "csv",
@@ -666,7 +700,8 @@
           "sha256": "806099d5e3212bcd6972d3f332163e1ed4bbed5aa74c45168adac2de456df4d5",
           "size_bytes": 27273
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "uf850",
@@ -676,7 +711,7 @@
       "regime": "static_s2_grid",
       "speed_tier": "static_le40deg",
       "run_id": "static_s2_grid_20261118_034605",
-      "path": "datasets/uf850_FX851005F54B07/static_s2_grid/static_s2_grid_20261118_034605",
+      "path": "datasets/uf850_FX851005F54B07/0kg/static_s2_grid/static_s2_grid_20261118_034605",
       "frame_count": 22300,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "npz",
@@ -696,7 +731,8 @@
           "sha256": "8b453d1f842256a3bb58601848ee1fc9248bbfd6d1498c3eab028375ae17c22c",
           "size_bytes": 40632
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm5",
@@ -706,7 +742,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "high",
       "run_id": "high_20261118_033143",
-      "path": "datasets/xarm5_XF130505D43A02/dynamic_d1_ptp/high_20261118_033143",
+      "path": "datasets/xarm5_XF130505D43A02/0kg/dynamic_d1_ptp/high_20261118_033143",
       "frame_count": 2097,
       "actual_hz_median": 248.26216484607747,
       "storage_format": "csv+npz",
@@ -730,7 +766,8 @@
           "sha256": "cee4c8f0c58f64a07c6796afa22125aac66751b6297730c22e3757475f556d89",
           "size_bytes": 13224
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm5",
@@ -740,7 +777,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "low",
       "run_id": "low_20261118_033038",
-      "path": "datasets/xarm5_XF130505D43A02/dynamic_d1_ptp/low_20261118_033038",
+      "path": "datasets/xarm5_XF130505D43A02/0kg/dynamic_d1_ptp/low_20261118_033038",
       "frame_count": 4082,
       "actual_hz_median": 248.26216484607747,
       "storage_format": "csv+npz",
@@ -764,7 +801,8 @@
           "sha256": "3237af5ed4c46b67e51314021b3e153ffc538b0631e8e7af3a055c94590d21c1",
           "size_bytes": 13191
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm5",
@@ -774,7 +812,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "med",
       "run_id": "med_20261118_033112",
-      "path": "datasets/xarm5_XF130505D43A02/dynamic_d1_ptp/med_20261118_033112",
+      "path": "datasets/xarm5_XF130505D43A02/0kg/dynamic_d1_ptp/med_20261118_033112",
       "frame_count": 2390,
       "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
@@ -798,7 +836,8 @@
           "sha256": "5b2bfa995cd454ca582900cf6a77ab0959618f24818e15e8ef558905b814c2a3",
           "size_bytes": 13246
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm5",
@@ -808,7 +847,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "high",
       "run_id": "high_20261118_033428",
-      "path": "datasets/xarm5_XF130505D43A02/dynamic_d2_fourier/high_20261118_033428",
+      "path": "datasets/xarm5_XF130505D43A02/0kg/dynamic_d2_fourier/high_20261118_033428",
       "frame_count": 7421,
       "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
@@ -832,7 +871,8 @@
           "sha256": "0dd94e2c165be409d02b698e59807458a590a1f31e8b7ec24a913462abb2caf2",
           "size_bytes": 4791
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm5",
@@ -842,7 +882,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "low",
       "run_id": "low_20261118_033238",
-      "path": "datasets/xarm5_XF130505D43A02/dynamic_d2_fourier/low_20261118_033238",
+      "path": "datasets/xarm5_XF130505D43A02/0kg/dynamic_d2_fourier/low_20261118_033238",
       "frame_count": 7422,
       "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
@@ -866,7 +906,8 @@
           "sha256": "c782245cb6f309948fdb8e46a52bbef7f2c362191b9dcdeaeb7535d5d798df30",
           "size_bytes": 4802
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm5",
@@ -876,7 +917,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "med",
       "run_id": "med_20261118_033333",
-      "path": "datasets/xarm5_XF130505D43A02/dynamic_d2_fourier/med_20261118_033333",
+      "path": "datasets/xarm5_XF130505D43A02/0kg/dynamic_d2_fourier/med_20261118_033333",
       "frame_count": 7422,
       "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
@@ -900,7 +941,8 @@
           "sha256": "c53746c4cc167938baa3a85e246eec62ce364bf0d51c32dcda0424c474614c6d",
           "size_bytes": 4768
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm5",
@@ -910,7 +952,7 @@
       "regime": "quasistatic_q1",
       "speed_tier": "quasistatic_2_5_10deg",
       "run_id": "quasistatic_q1_20261118_032844",
-      "path": "datasets/xarm5_XF130505D43A02/quasistatic_q1/quasistatic_q1_20261118_032844",
+      "path": "datasets/xarm5_XF130505D43A02/0kg/quasistatic_q1/quasistatic_q1_20261118_032844",
       "frame_count": 38039,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "npz",
@@ -930,7 +972,8 @@
           "sha256": "90f871aba022e8987e35200e73d4737c62e8f55d097e4d57ad268cdfd0ac2c82",
           "size_bytes": 43885
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm5",
@@ -940,7 +983,7 @@
       "regime": "quasistatic_q2",
       "speed_tier": "quasistatic_2_5_10deg",
       "run_id": "quasistatic_q2_20261118_032951",
-      "path": "datasets/xarm5_XF130505D43A02/quasistatic_q2/quasistatic_q2_20261118_032951",
+      "path": "datasets/xarm5_XF130505D43A02/0kg/quasistatic_q2/quasistatic_q2_20261118_032951",
       "frame_count": 10490,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "csv",
@@ -960,7 +1003,8 @@
           "sha256": "fd7dd0333920444c3789ad65552ba8d206181c8c237ede186613e47dd9da7922",
           "size_bytes": 9321
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm5",
@@ -970,7 +1014,7 @@
       "regime": "static_s1_20poses",
       "speed_tier": "static_le40deg",
       "run_id": "static_s1_20poses_20261118_032117",
-      "path": "datasets/xarm5_XF130505D43A02/static_s1_20poses/static_s1_20poses_20261118_032117",
+      "path": "datasets/xarm5_XF130505D43A02/0kg/static_s1_20poses/static_s1_20poses_20261118_032117",
       "frame_count": 14796,
       "actual_hz_median": 248.32381425378694,
       "storage_format": "csv",
@@ -990,7 +1034,8 @@
           "sha256": "05358b18476cbafd46eeaf0629c53c561a1212316488cfc71588460fc500ff11",
           "size_bytes": 24621
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm5",
@@ -1000,7 +1045,7 @@
       "regime": "static_s2_grid",
       "speed_tier": "static_le40deg",
       "run_id": "static_s2_grid_20261118_032500",
-      "path": "datasets/xarm5_XF130505D43A02/static_s2_grid/static_s2_grid_20261118_032500",
+      "path": "datasets/xarm5_XF130505D43A02/0kg/static_s2_grid/static_s2_grid_20261118_032500",
       "frame_count": 22365,
       "actual_hz_median": 248.26216484607747,
       "storage_format": "npz",
@@ -1020,7 +1065,8 @@
           "sha256": "81d4effb02ab74c183051fd6be17b95961aff5294a28ca110e50902ef98c1029",
           "size_bytes": 36474
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm6",
@@ -1030,7 +1076,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "high",
       "run_id": "high_20261119_084829",
-      "path": "datasets/xarm6_XI130505L56A01/dynamic_d1_ptp/high_20261119_084829",
+      "path": "datasets/xarm6_XI130505L56A01/0kg/dynamic_d1_ptp/high_20261119_084829",
       "frame_count": 2098,
       "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
@@ -1054,7 +1100,8 @@
           "sha256": "47baff5acb0580d54774ef8c0a6cf3d173ec5fd94d00acc2b17b5528fb9ad434",
           "size_bytes": 14678
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm6",
@@ -1064,7 +1111,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "low",
       "run_id": "low_20261119_084723",
-      "path": "datasets/xarm6_XI130505L56A01/dynamic_d1_ptp/low_20261119_084723",
+      "path": "datasets/xarm6_XI130505L56A01/0kg/dynamic_d1_ptp/low_20261119_084723",
       "frame_count": 4081,
       "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
@@ -1088,7 +1135,8 @@
           "sha256": "0e6d54b14aa6e162641373eb4dfd0324e25f37050e64893fa6454cdc693ae19b",
           "size_bytes": 14704
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm6",
@@ -1098,7 +1146,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "med",
       "run_id": "med_20261119_084757",
-      "path": "datasets/xarm6_XI130505L56A01/dynamic_d1_ptp/med_20261119_084757",
+      "path": "datasets/xarm6_XI130505L56A01/0kg/dynamic_d1_ptp/med_20261119_084757",
       "frame_count": 2403,
       "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
@@ -1122,7 +1170,8 @@
           "sha256": "192c7fda58b2e8900303e2fbac6b813af515a58dafd42d2af6dbc3511a96d3b4",
           "size_bytes": 14723
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm6",
@@ -1132,7 +1181,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "high",
       "run_id": "high_20261119_085116",
-      "path": "datasets/xarm6_XI130505L56A01/dynamic_d2_fourier/high_20261119_085116",
+      "path": "datasets/xarm6_XI130505L56A01/0kg/dynamic_d2_fourier/high_20261119_085116",
       "frame_count": 7424,
       "actual_hz_median": 248.32381425378694,
       "storage_format": "csv+npz",
@@ -1156,7 +1205,8 @@
           "sha256": "3e2f3fbe0082223823e83c8456efc9025a2c4d407fb5404646f0318370063999",
           "size_bytes": 5240
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm6",
@@ -1166,7 +1216,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "low",
       "run_id": "low_20261119_084924",
-      "path": "datasets/xarm6_XI130505L56A01/dynamic_d2_fourier/low_20261119_084924",
+      "path": "datasets/xarm6_XI130505L56A01/0kg/dynamic_d2_fourier/low_20261119_084924",
       "frame_count": 7425,
       "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
@@ -1190,7 +1240,8 @@
           "sha256": "e9b36112ebfb1ee573924610d3dea807b00bc9748b96f21d62e9233b412fce29",
           "size_bytes": 5220
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm6",
@@ -1200,7 +1251,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "med",
       "run_id": "med_20261119_085020",
-      "path": "datasets/xarm6_XI130505L56A01/dynamic_d2_fourier/med_20261119_085020",
+      "path": "datasets/xarm6_XI130505L56A01/0kg/dynamic_d2_fourier/med_20261119_085020",
       "frame_count": 7424,
       "actual_hz_median": 248.38549428713364,
       "storage_format": "csv+npz",
@@ -1224,7 +1275,8 @@
           "sha256": "48a51814e6f2bff974db3cfaf5e13b0ae251850381da3da9ccffc6895c802ab6",
           "size_bytes": 5211
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm6",
@@ -1234,7 +1286,7 @@
       "regime": "quasistatic_q1",
       "speed_tier": "quasistatic_2_5_10deg",
       "run_id": "quasistatic_q1_20261119_084527",
-      "path": "datasets/xarm6_XI130505L56A01/quasistatic_q1/quasistatic_q1_20261119_084527",
+      "path": "datasets/xarm6_XI130505L56A01/0kg/quasistatic_q1/quasistatic_q1_20261119_084527",
       "frame_count": 45738,
       "actual_hz_median": 248.5089463220676,
       "storage_format": "npz",
@@ -1254,7 +1306,8 @@
           "sha256": "936cc87bb2c979bca8b1a11ea49f1704d2a66e5e488ff974628e44e57a3693c2",
           "size_bytes": 57845
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm6",
@@ -1264,7 +1317,7 @@
       "regime": "quasistatic_q2",
       "speed_tier": "quasistatic_2_5_10deg",
       "run_id": "quasistatic_q2_20261119_084634",
-      "path": "datasets/xarm6_XI130505L56A01/quasistatic_q2/quasistatic_q2_20261119_084634",
+      "path": "datasets/xarm6_XI130505L56A01/0kg/quasistatic_q2/quasistatic_q2_20261119_084634",
       "frame_count": 10486,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "csv",
@@ -1284,7 +1337,8 @@
           "sha256": "3a3d537679395e672f3572802e1fc6379783cb70fe7dc4c8ca143ecd6f978582",
           "size_bytes": 10160
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm6",
@@ -1294,7 +1348,7 @@
       "regime": "static_s1_20poses",
       "speed_tier": "static_le40deg",
       "run_id": "static_s1_20poses_20261119_083650",
-      "path": "datasets/xarm6_XI130505L56A01/static_s1_20poses/static_s1_20poses_20261119_083650",
+      "path": "datasets/xarm6_XI130505L56A01/0kg/static_s1_20poses/static_s1_20poses_20261119_083650",
       "frame_count": 14864,
       "actual_hz_median": 248.38549428713364,
       "storage_format": "csv",
@@ -1314,7 +1368,8 @@
           "sha256": "b2dc78b923bafda13c92cc1b243578b68ca8ba62b90d51b7ad2c1b43a02fcd7f",
           "size_bytes": 27238
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm6",
@@ -1324,7 +1379,7 @@
       "regime": "static_s2_grid",
       "speed_tier": "static_le40deg",
       "run_id": "static_s2_grid_20261119_084100",
-      "path": "datasets/xarm6_XI130505L56A01/static_s2_grid/static_s2_grid_20261119_084100",
+      "path": "datasets/xarm6_XI130505L56A01/0kg/static_s2_grid/static_s2_grid_20261119_084100",
       "frame_count": 22300,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "npz",
@@ -1344,7 +1399,318 @@
           "sha256": "ae778d5af11af5d4b774b7c1dea7eb38cafc8320b53697ff8c5bc9034ee27f81",
           "size_bytes": 40682
         }
-      }
+      },
+      "payload_id": "0kg"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "dynamic_d1_ptp",
+      "speed_tier": "high",
+      "run_id": "high_20261130_082758",
+      "path": "datasets/xarm6_XI130505L56A01/1kg/dynamic_d1_ptp/high_20261130_082758",
+      "frame_count": 2098,
+      "actual_hz_median": 248.26216484607747,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "5ba84fa10ad4aa5c93bdc91ed9146de5a9dc4a8acf70d1813997c269751859d3",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "eb6b8d7c358f2cf2f37a0eaa335b682bfdaeafde0018c7f84d5966d66691f753",
+          "size_bytes": 3265
+        },
+        "raw_timeseries.npz": {
+          "sha256": "46d1bb869879612201ca72b28423d38b29c686c765f9a5b54158ca99efb1cb9c",
+          "size_bytes": 738832
+        },
+        "summary.json": {
+          "sha256": "884f67af097cdce288123011749e6d3e03fca2de301ac0b1fc302a4ff430790a",
+          "size_bytes": 14685
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "dynamic_d1_ptp",
+      "speed_tier": "low",
+      "run_id": "low_20261130_082647",
+      "path": "datasets/xarm6_XI130505L56A01/1kg/dynamic_d1_ptp/low_20261130_082647",
+      "frame_count": 4080,
+      "actual_hz_median": 248.20054604120128,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "1a5df96a62389f5ea3a509bf2685990b0df151eea8fdf18ab1fc884afb4b1eff",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "3731a03adbe743c34018dcd42f6ff98d4f0093f5e52bc86b3a3497f363adb871",
+          "size_bytes": 3263
+        },
+        "raw_timeseries.npz": {
+          "sha256": "ba5c51f707752229cc332fe2a93397e815fa15a4fa18ba64e270be359bf1f8d1",
+          "size_bytes": 1448136
+        },
+        "summary.json": {
+          "sha256": "6a9b689cdd9f43b18183876c98a490805d07efa0dced5e4cfdae653428ce31ab",
+          "size_bytes": 14744
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "dynamic_d1_ptp",
+      "speed_tier": "med",
+      "run_id": "med_20261130_082724",
+      "path": "datasets/xarm6_XI130505L56A01/1kg/dynamic_d1_ptp/med_20261130_082724",
+      "frame_count": 2402,
+      "actual_hz_median": 248.26216484607747,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "103ddc2bd99a6bcfc34bd02f5d41c53b44eeb120506effdbb8b883b6687ae87e",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "8d1dfaad2adc76e7afac9a53b63f1ee1a757a3e50a17cc84f7f481ff69133ce1",
+          "size_bytes": 3264
+        },
+        "raw_timeseries.npz": {
+          "sha256": "018999c4a313d6caa42c5b7b6e1b2fefbd8173bd68f7aa824037f948bdef50a5",
+          "size_bytes": 849471
+        },
+        "summary.json": {
+          "sha256": "7664aeea8db5988d7c805422c2feff7cdbbddeb0bd42b6297c8c9630ed59804a",
+          "size_bytes": 14721
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "dynamic_d2_fourier",
+      "speed_tier": "high",
+      "run_id": "high_20261130_083059",
+      "path": "datasets/xarm6_XI130505L56A01/1kg/dynamic_d2_fourier/high_20261130_083059",
+      "frame_count": 7424,
+      "actual_hz_median": 248.26216484607747,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "29479a3c7d06b8dc4fdf589aadee14b9b8b1e4665d932b7c47c15e780bf5c748",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "e56396d4697ec4ca6dd94955b3e5c39df8f95d0d50c3889bcef9faa71552eb1b",
+          "size_bytes": 3322
+        },
+        "raw_timeseries.npz": {
+          "sha256": "0c3fb8e3acd4b64752cec7077b2cdc1666b78c1b093f7f206adde71c83dbf76c",
+          "size_bytes": 2879527
+        },
+        "summary.json": {
+          "sha256": "b01832c4eb7fc383e5aa1521cf975999e3603c0679000511415d8ff312769206",
+          "size_bytes": 5225
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "dynamic_d2_fourier",
+      "speed_tier": "low",
+      "run_id": "low_20261130_082900",
+      "path": "datasets/xarm6_XI130505L56A01/1kg/dynamic_d2_fourier/low_20261130_082900",
+      "frame_count": 7423,
+      "actual_hz_median": 248.26216484607747,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "90f12e8f5074865c4f1a2512c1076df3002568656182f51c5dcbaf26626aa7dc",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "87239183fbbb58c83de7647c97da209d5cc38286ca78c3f9924f3eac77306bab",
+          "size_bytes": 3320
+        },
+        "raw_timeseries.npz": {
+          "sha256": "bfaa0048767a61986dcfd96b0424d7241bb127cb884206c5a84d6c0377e42521",
+          "size_bytes": 2812351
+        },
+        "summary.json": {
+          "sha256": "ced7d53f043fd748fdc385781d07d4da988a354b86c6fdc65ad9234cb5d306cd",
+          "size_bytes": 5242
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "dynamic_d2_fourier",
+      "speed_tier": "med",
+      "run_id": "med_20261130_083000",
+      "path": "datasets/xarm6_XI130505L56A01/1kg/dynamic_d2_fourier/med_20261130_083000",
+      "frame_count": 7422,
+      "actual_hz_median": 248.20054604120128,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "8a4166c9f6c88ce0b6541959f1d9875a1083178a0fcc014d84f9043b9629b2ad",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "d2f96b642778e5b298e87915992fed61f88bb9d1949315bbf28a56a873ad165b",
+          "size_bytes": 3320
+        },
+        "raw_timeseries.npz": {
+          "sha256": "cd22f91441e48c5fbc3abe35fbf2ed7c1f1f6c415ed20f8e6e1e4eebdc93c886",
+          "size_bytes": 2844918
+        },
+        "summary.json": {
+          "sha256": "02d20c39822ef381abf80448b62d45e4c0bc54b396d9aebd2e93448be1d54f43",
+          "size_bytes": 5232
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "quasistatic_q1",
+      "speed_tier": "quasistatic_2_5_10deg",
+      "run_id": "quasistatic_q1_20261130_082303",
+      "path": "datasets/xarm6_XI130505L56A01/1kg/quasistatic_q1/quasistatic_q1_20261130_082303",
+      "frame_count": 45623,
+      "actual_hz_median": 248.38549428713364,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "4a3617420e8412b60baf6524db36deea1d969280e9343b08b62bff40d7746cf9",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "5bc00d5e6a07d86f25271f8ef9033f6183caa0e7c70f90bcc8c3b0043d1379b3",
+          "size_bytes": 3297
+        },
+        "raw_timeseries.npz": {
+          "sha256": "ebe3671dd7823271fd5bbe2742a1c9e7ad6c29b99edf639438fb3dc5fd92c236",
+          "size_bytes": 4032899
+        },
+        "summary.json": {
+          "sha256": "ee4f58edcdae858b0075555721b975c279a6848798f707edc72a94e67981a224",
+          "size_bytes": 57905
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "quasistatic_q2",
+      "speed_tier": "quasistatic_2_5_10deg",
+      "run_id": "quasistatic_q2_20261130_082416",
+      "path": "datasets/xarm6_XI130505L56A01/1kg/quasistatic_q2/quasistatic_q2_20261130_082416",
+      "frame_count": 10475,
+      "actual_hz_median": 248.32381425378694,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "e2c9ae7ed92a7bff4e58944b1a2b567350e42c5b2ae642fa0e702c116a48c72e",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "44d4e6e8caa444ac171847eabce21c8799c2e1e91355c11621b6a92457e302ee",
+          "size_bytes": 3297
+        },
+        "raw_timeseries.npz": {
+          "sha256": "0ae34b504df5e2916fe285df450140068b19f3e325be9873fba4e4dffe1018a1",
+          "size_bytes": 1872736
+        },
+        "summary.json": {
+          "sha256": "a58ce40788f197dcd96d7e358b192489d8d581a96d78253c667a27f8306f7b54",
+          "size_bytes": 10203
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "static_s1_20poses",
+      "speed_tier": "static_le40deg",
+      "run_id": "static_s1_20poses_20261130_081142",
+      "path": "datasets/xarm6_XI130505L56A01/1kg/static_s1_20poses/static_s1_20poses_20261130_081142",
+      "frame_count": 14866,
+      "actual_hz_median": 248.4472049689441,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "8554c0360c08208a836f9c25d0c36d40a25ccfc20399666fb12d617056f1ef4a",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "3253160c5e31a5e8200d415b7b7abe83a40feb8e20a67e8807f8bebb0398bbd7",
+          "size_bytes": 3323
+        },
+        "raw_timeseries.npz": {
+          "sha256": "37b0563d8ef004c236b0ae368ed90377b892db128850221d0236d134d8fe48ed",
+          "size_bytes": 1179215
+        },
+        "summary.json": {
+          "sha256": "a6d46abdb20f1fb4f4a007107aff8d68780a6f9119b6b18d7f66840b106a8766",
+          "size_bytes": 27570
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm6",
+      "robot_key": "xarm6_1305",
+      "serial_number": "XI130505L56A01",
+      "dof": 6,
+      "regime": "static_s2_grid",
+      "speed_tier": "static_le40deg",
+      "run_id": "static_s2_grid_20261130_081824",
+      "path": "datasets/xarm6_XI130505L56A01/1kg/static_s2_grid/static_s2_grid_20261130_081824",
+      "frame_count": 22296,
+      "actual_hz_median": 248.4472049689441,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "16a40b1102504882d8bc746f7e7fb223c76d3e5f486390dc861faaed94f4e2c0",
+      "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
+      "files": {
+        "manifest.json": {
+          "sha256": "b3d686dca2fcd43fa33b97181cb384dc22c737ba4b893082aa60c657d9aaee77",
+          "size_bytes": 3228
+        },
+        "raw_timeseries.npz": {
+          "sha256": "8c0d4b801767aebe8564e3f899273f03b40b5be66ed91b6b1a8eb794aeb7ad7c",
+          "size_bytes": 1680974
+        },
+        "summary.json": {
+          "sha256": "0b12d93670119d4fb0bbc58ba4b8bb03d3706d04aef866f8a37def6ba817b1e1",
+          "size_bytes": 40687
+        }
+      },
+      "payload_id": "1kg"
     },
     {
       "robot_name": "xarm7",
@@ -1354,7 +1720,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "high",
       "run_id": "high_20261118_061725",
-      "path": "datasets/xarm7_XS130502F56A0C/dynamic_d1_ptp/high_20261118_061725",
+      "path": "datasets/xarm7_XS130502F56A0C/0kg/dynamic_d1_ptp/high_20261118_061725",
       "frame_count": 2097,
       "actual_hz_median": 248.4472049689441,
       "storage_format": "csv+npz",
@@ -1378,7 +1744,8 @@
           "sha256": "27ccffd97c0170a5a8d96f3036e587c00778c6e3a46d85b7566c3d72bd784f42",
           "size_bytes": 16112
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm7",
@@ -1388,7 +1755,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "low",
       "run_id": "low_20261118_061616",
-      "path": "datasets/xarm7_XS130502F56A0C/dynamic_d1_ptp/low_20261118_061616",
+      "path": "datasets/xarm7_XS130502F56A0C/0kg/dynamic_d1_ptp/low_20261118_061616",
       "frame_count": 4081,
       "actual_hz_median": 248.5089463220676,
       "storage_format": "csv+npz",
@@ -1412,7 +1779,8 @@
           "sha256": "0d8432cf1031015e6ed295b6f90081699825c623fb9b8da419565d6c36338a67",
           "size_bytes": 16079
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm7",
@@ -1422,7 +1790,7 @@
       "regime": "dynamic_d1_ptp",
       "speed_tier": "med",
       "run_id": "med_20261118_061652",
-      "path": "datasets/xarm7_XS130502F56A0C/dynamic_d1_ptp/med_20261118_061652",
+      "path": "datasets/xarm7_XS130502F56A0C/0kg/dynamic_d1_ptp/med_20261118_061652",
       "frame_count": 2403,
       "actual_hz_median": 248.6325211337643,
       "storage_format": "csv+npz",
@@ -1446,7 +1814,8 @@
           "sha256": "8e7037f7b00f7816daf91c1d6aa9a28f5455f422890764df2f7978776e528a93",
           "size_bytes": 16091
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm7",
@@ -1456,7 +1825,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "high",
       "run_id": "high_20261118_062015",
-      "path": "datasets/xarm7_XS130502F56A0C/dynamic_d2_fourier/high_20261118_062015",
+      "path": "datasets/xarm7_XS130502F56A0C/0kg/dynamic_d2_fourier/high_20261118_062015",
       "frame_count": 7425,
       "actual_hz_median": 248.6325211337643,
       "storage_format": "csv+npz",
@@ -1480,7 +1849,8 @@
           "sha256": "ef8153bcc5d2604d3fe32492d27ef11351898e3772fc1c6dfea06209b54165f3",
           "size_bytes": 5644
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm7",
@@ -1490,7 +1860,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "low",
       "run_id": "low_20261118_061821",
-      "path": "datasets/xarm7_XS130502F56A0C/dynamic_d2_fourier/low_20261118_061821",
+      "path": "datasets/xarm7_XS130502F56A0C/0kg/dynamic_d2_fourier/low_20261118_061821",
       "frame_count": 7417,
       "actual_hz_median": 248.5707183693761,
       "storage_format": "csv+npz",
@@ -1514,7 +1884,8 @@
           "sha256": "efd56b533e964f33133e4ffc0158cddf29ab113399253c925d0f865567e4e3b1",
           "size_bytes": 5654
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm7",
@@ -1524,7 +1895,7 @@
       "regime": "dynamic_d2_fourier",
       "speed_tier": "med",
       "run_id": "med_20261118_061919",
-      "path": "datasets/xarm7_XS130502F56A0C/dynamic_d2_fourier/med_20261118_061919",
+      "path": "datasets/xarm7_XS130502F56A0C/0kg/dynamic_d2_fourier/med_20261118_061919",
       "frame_count": 7424,
       "actual_hz_median": 248.5707183693761,
       "storage_format": "csv+npz",
@@ -1548,7 +1919,8 @@
           "sha256": "0e8ca87d40978ea42421643554a7a6ce94148b7ea3f699a4a6741c8be2479319",
           "size_bytes": 5649
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm7",
@@ -1558,7 +1930,7 @@
       "regime": "quasistatic_q1",
       "speed_tier": "quasistatic_2_5_10deg",
       "run_id": "quasistatic_q1_20261118_061419",
-      "path": "datasets/xarm7_XS130502F56A0C/quasistatic_q1/quasistatic_q1_20261118_061419",
+      "path": "datasets/xarm7_XS130502F56A0C/0kg/quasistatic_q1/quasistatic_q1_20261118_061419",
       "frame_count": 53099,
       "actual_hz_median": 248.69435463814972,
       "storage_format": "npz",
@@ -1578,7 +1950,8 @@
           "sha256": "c3bd2e5ad450eac5c2167b0eb60b1653a2f1981d3d7f3a82c4a70dd4480d6f2b",
           "size_bytes": 73068
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm7",
@@ -1588,7 +1961,7 @@
       "regime": "quasistatic_q2",
       "speed_tier": "quasistatic_2_5_10deg",
       "run_id": "quasistatic_q2_20261118_061527",
-      "path": "datasets/xarm7_XS130502F56A0C/quasistatic_q2/quasistatic_q2_20261118_061527",
+      "path": "datasets/xarm7_XS130502F56A0C/0kg/quasistatic_q2/quasistatic_q2_20261118_061527",
       "frame_count": 10475,
       "actual_hz_median": 248.69435463814972,
       "storage_format": "csv",
@@ -1608,7 +1981,8 @@
           "sha256": "48b11d34d0639de6b1441355e65717e5cbd6153deba2b94da13cfa8f4a45fe8c",
           "size_bytes": 11037
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm7",
@@ -1618,7 +1992,7 @@
       "regime": "static_s1_20poses",
       "speed_tier": "static_le40deg",
       "run_id": "static_s1_20poses_20261118_041317",
-      "path": "datasets/xarm7_XS130502F56A0C/static_s1_20poses/static_s1_20poses_20261118_041317",
+      "path": "datasets/xarm7_XS130502F56A0C/0kg/static_s1_20poses/static_s1_20poses_20261118_041317",
       "frame_count": 14869,
       "actual_hz_median": 248.5089463220676,
       "storage_format": "npz",
@@ -1638,7 +2012,8 @@
           "sha256": "dbc90c851dccaaebf84ce6c79bcead74770d99e43731b72ee3fc13308864c4c9",
           "size_bytes": 29990
         }
-      }
+      },
+      "payload_id": "0kg"
     },
     {
       "robot_name": "xarm7",
@@ -1648,7 +2023,7 @@
       "regime": "static_s2_grid",
       "speed_tier": "static_le40deg",
       "run_id": "static_s2_grid_20261118_060910",
-      "path": "datasets/xarm7_XS130502F56A0C/static_s2_grid/static_s2_grid_20261118_060910",
+      "path": "datasets/xarm7_XS130502F56A0C/0kg/static_s2_grid/static_s2_grid_20261118_060910",
       "frame_count": 22302,
       "actual_hz_median": 248.5089463220676,
       "storage_format": "npz",
@@ -1668,7 +2043,8 @@
           "sha256": "2ece1098aa1294b106ada853e097174a266f6cac5e676028bfdc9a88dcd65203",
           "size_bytes": 44735
         }
-      }
+      },
+      "payload_id": "0kg"
     }
   ]
 }

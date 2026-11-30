@@ -531,6 +531,19 @@ def build_columns_dict(
     return cols
 
 
+def _resolve_manifest_payload_id(manifest: DatasetManifest) -> str | None:
+    if manifest.payload_config and "payload_id" in manifest.payload_config:
+        return str(manifest.payload_config["payload_id"])
+    tcp_load = manifest.controller_config.get("tcp_load")
+    if isinstance(tcp_load, (list, tuple)) and len(tcp_load) >= 1:
+        try:
+            if abs(float(tcp_load[0])) <= 1e-6:
+                return "0kg"
+        except (TypeError, ValueError):
+            pass
+    return None
+
+
 def build_datasets_index(datasets_root: Path | None = None) -> dict[str, Any]:
     """Validate all QA-PASS datasets under ``datasets_root`` and write ``INDEX.json``."""
     root = Path(datasets_root) if datasets_root is not None else DATASETS_ROOT
@@ -546,7 +559,7 @@ def build_datasets_index(datasets_root: Path | None = None) -> dict[str, Any]:
     loaded_runs.sort(
         key=lambda ds: (
             ds.manifest.robot_name,
-            (ds.manifest.payload_config or {}).get("payload_id", ""),
+            _resolve_manifest_payload_id(ds.manifest) or "",
             ds.manifest.regime,
             ds.manifest.speed_tier,
             ds.manifest.run_id,
@@ -554,9 +567,11 @@ def build_datasets_index(datasets_root: Path | None = None) -> dict[str, Any]:
     )
 
     robots_summary: dict[str, dict[str, Any]] = {}
+    robot_payloads: dict[str, set[str]] = {}
     runs_list: list[dict[str, Any]] = []
     for ds in loaded_runs:
         m = ds.manifest
+        pid = _resolve_manifest_payload_id(m)
         files: dict[str, dict[str, Any]] = {}
         for fpath in sorted(p for p in ds.run_dir.iterdir() if p.is_file()):
             files[fpath.name] = {
@@ -574,9 +589,12 @@ def build_datasets_index(datasets_root: Path | None = None) -> dict[str, Any]:
                 "calibration_path": m.calibration_path,
                 "calibration_sha256": m.calibration_sha256,
                 "run_count": 0,
+                "payloads": [],
             },
         )
         rob_entry["run_count"] += 1
+        if pid is not None:
+            robot_payloads.setdefault(m.robot_name, set()).add(pid)
 
         run_item: dict[str, Any] = {
             "robot_name": m.robot_name,
@@ -595,11 +613,14 @@ def build_datasets_index(datasets_root: Path | None = None) -> dict[str, Any]:
             "calibration_sha256": m.calibration_sha256,
             "files": files,
         }
-        if m.payload_config and "payload_id" in m.payload_config:
-            run_item["payload_id"] = str(m.payload_config["payload_id"])
+        if pid is not None:
+            run_item["payload_id"] = pid
         if m.ft_sensor_info and "serial_number" in m.ft_sensor_info:
             run_item["ft_sensor_sn"] = str(m.ft_sensor_info["serial_number"])
         runs_list.append(run_item)
+
+    for rname, rob_entry in robots_summary.items():
+        rob_entry["payloads"] = sorted(robot_payloads.get(rname, set()))
 
     index_payload: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,

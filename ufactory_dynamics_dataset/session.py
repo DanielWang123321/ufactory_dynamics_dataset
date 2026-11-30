@@ -12,11 +12,12 @@ from typing import Any
 
 import numpy as np
 
-from .calibration import KinematicsCalibration, ToolEnvelopeSpec
+from .calibration import KinematicsCalibration, ToolEnvelopeSpec, read_tcp_offset
 from .cleaning import align_cmd_stream, clean_and_differentiate
 from .config import (
     CONFIGS_ROOT,
     DATASETS_FT_ROOT,
+    DATASETS_ROOT,
     REPO_ROOT,
     STAGING_FT_ROOT,
     STAGING_ROOT,
@@ -30,6 +31,7 @@ from .safety import (
     assert_controller_healthy,
     authorize_real_motion,
     emergency_stop,
+    is_ft_sensor_enabled,
     prime_servo_angle_j,
     read_err_warn_state,
     read_ft_sensor_snapshot,
@@ -80,11 +82,11 @@ def _connect_arm(ip: str) -> Any:
 
 
 def _rearm_if_clean_stop(arm: Any, *, confirm_real: bool) -> None:
-    """Re-arm controller from fault-free software STOP (err=0, warn=0, state=4) before Gate 0."""
+    """Enable clean fault-free controller into ready Mode 0 state without ever clearing faults."""
     if not confirm_real:
         return
     err0, warn0, st0 = read_err_warn_state(arm)
-    if err0 == 0 and warn0 == 0 and st0 == 4 and not bool(getattr(arm, "is_simulation_robot", False)):
+    if err0 == 0 and warn0 == 0 and st0 in (3, 4, 5) and not bool(getattr(arm, "is_simulation_robot", False)):
         switch_controller_mode(arm, 0)
 
 
@@ -170,11 +172,13 @@ def _finalize_and_promote(
     temp_start: list[float],
     temp_end: list[float],
     write_npz: bool,
+    max_csv_bytes: int = 9_500_000,
     target_hz: int = 250,
     staging_dir: Path | None = None,
     dest_dir: Path | None = None,
     ft_sensor_info: dict[str, Any] | None = None,
     payload_config: dict[str, Any] | None = None,
+    payload_spec: ToolEnvelopeSpec | None = None,
     firmware_notes: dict[str, Any] | None = None,
 ) -> tuple[bool, Path]:
     cleaned = clean_and_differentiate(raw_arrays)
@@ -185,6 +189,7 @@ def _finalize_and_promote(
         cleaned,
         target_hz=target_hz,
         calib=calib,
+        payload_spec=payload_spec,
     )
     cols = build_columns_dict(
         dof=cfg.dof,
@@ -238,11 +243,11 @@ def _finalize_and_promote(
     out_staging = (
         staging_dir
         if staging_dir is not None
-        else STAGING_ROOT / f"{cfg.name}_{cfg.expected_sn}" / plan.regime / run_id
+        else STAGING_ROOT / f"{cfg.name}_{cfg.expected_sn}" / "0kg" / plan.regime / run_id
     )
-    save_dataset(out_staging, manifest, summary, cols, write_npz=write_npz)
+    save_dataset(out_staging, manifest, summary, cols, write_npz=write_npz, max_csv_bytes=max_csv_bytes)
     if passed:
-        dest = dest_dir if dest_dir is not None else cfg.dataset_root / plan.regime / run_id
+        dest = dest_dir if dest_dir is not None else cfg.payload_dataset_root("0kg") / plan.regime / run_id
         final_dir = promote_staging_to_datasets(out_staging, dest)
         return True, final_dir
     return False, out_staging
@@ -298,9 +303,7 @@ def _execute_plan_with_recorder(
         speed_tier = "quasistatic_2_5_10deg"
         write_npz = False
     else:
-        _move_mode0(
-            arm, plan.q_start, speed_rad_s=MAX_STATIC_SWEEP_SPEED_RAD_S, acc_rad_s2=2.0, recorder=rec
-        )
+        _move_mode0(arm, plan.q_start, speed_rad_s=MAX_STATIC_SWEEP_SPEED_RAD_S, acc_rad_s2=2.0, recorder=rec)
         time.sleep(1.0)
         latest = rec.latest()
         if latest is None or float(np.max(np.abs(latest.actual_q[: cfg.dof] - plan.q_start))) > 0.005:
@@ -321,9 +324,7 @@ def _execute_plan_with_recorder(
                 cur_seg = seg_name
             send_ns = time.monotonic_ns()
             code = int(
-                arm.set_servo_angle_j(
-                    angles=q_cmd.tolist(), speed=0, mvacc=0, mvtime=0, is_radian=True
-                )
+                arm.set_servo_angle_j(angles=q_cmd.tolist(), speed=0, mvacc=0, mvtime=0, is_radian=True)
             )
             err, warn, st = (
                 int(getattr(arm, "error_code", 0) or 0),
@@ -334,8 +335,7 @@ def _execute_plan_with_recorder(
                 rec.set_segment(None)
                 emergency_stop(arm)
                 raise RuntimeError(
-                    f"Mode 1 stream aborted at step={step_i}: "
-                    f"code={code}, err={err}, warn={warn}, state={st}"
+                    f"Mode 1 stream aborted at step={step_i}: code={code}, err={err}, warn={warn}, state={st}"
                 )
             rec.check_healthy()
             cmd_log.append((send_ns, q_cmd, qd_cmd, qdd_cmd))
@@ -668,9 +668,7 @@ def probe_ft_tcp_load_semantics(
         time.sleep(0.4)
         arr_after = _sample_stationary_rt30000(target_ip, cfg.dof, 0.8)
 
-        tau_delta = np.abs(
-            arr_after["estimated_tau"].mean(axis=0) - arr_before["estimated_tau"].mean(axis=0)
-        )
+        tau_delta = np.abs(arr_after["estimated_tau"].mean(axis=0) - arr_before["estimated_tau"].mean(axis=0))
         cur_delta = np.abs(
             arr_after["actual_current"].mean(axis=0) - arr_before["actual_current"].mean(axis=0)
         )
@@ -854,6 +852,178 @@ def run_ft_acquisition_pipeline(
             "qa_passed": qa_passed,
             "dataset_dir": str(out_dir),
             "park_err_rad": park_err,
+            "final_state": {
+                "err": err_f,
+                "warn": warn_f,
+                "state": st_f,
+                "sim": bool(arm.is_simulation_robot),
+            },
+        }
+    finally:
+        arm.disconnect()
+
+
+def run_payload_acquisition_pipeline(
+    cfg: RobotConfig,
+    calib: KinematicsCalibration,
+    payload_spec: ToolEnvelopeSpec,
+    plan: StaticPosePlan | SweepPlan | DynamicTrajectoryPlan,
+    *,
+    ip: str | None = None,
+    confirm_real: bool = False,
+    dry_run: bool = False,
+    require_tier_progression: bool = True,
+    write_csv: bool = False,
+) -> dict[str, Any]:
+    """Execute collision- and torque-checked 250 Hz direct-flange payload acquisition."""
+    if payload_spec.mount_mode != "direct_flange":
+        raise SafetyGateError(
+            "run_payload_acquisition_pipeline requires mount_mode='direct_flange', "
+            f"got {payload_spec.mount_mode!r}"
+        )
+    target_ip = ip or cfg.default_ip
+    if dry_run:
+        pre = run_gate1_preflight(
+            cfg,
+            calib,
+            plan,
+            dt_s=payload_spec.servo_dt_s,
+            tool_envelope=payload_spec,
+            rest_pose_q=payload_spec.park_q_rad,
+        )
+        return {"dry_run": True, "payload": payload_spec.payload_id, "preflight": pre, "qa_passed": None}
+
+    if not confirm_real:
+        raise SafetyGateError("direct-payload physical acquisition refused: --confirm-real flag is required")
+
+    arm = _connect_arm(target_ip)
+    try:
+        _rearm_if_clean_stop(arm, confirm_real=confirm_real)
+        assert_controller_healthy(arm)
+        if is_ft_sensor_enabled(arm):
+            raise SafetyGateError(
+                "direct-payload acquisition refused: controller reports an enabled F/T sensor"
+            )
+        if payload_spec.max_tcp_offset_xyz_mm is not None:
+            offset = read_tcp_offset(arm)
+            xyz_norm = float(np.linalg.norm(offset[:3]))
+            if xyz_norm > float(payload_spec.max_tcp_offset_xyz_mm):
+                raise SafetyGateError(
+                    f"direct-payload acquisition refused: non-zero tcp_offset translation "
+                    f"{offset[:3].tolist()} (norm={xyz_norm:.2f} mm > "
+                    f"{payload_spec.max_tcp_offset_xyz_mm:.2f} mm)"
+                )
+
+        _set_controller_tcp_load(arm, payload_spec.total_mass_kg, payload_spec.total_com_flange_mm)
+        exp_load = (payload_spec.total_mass_kg, payload_spec.total_com_flange_mm)
+        regime_dest_root = cfg.payload_dataset_root(payload_spec.payload_id) / plan.regime
+
+        snap = run_gate0_check(
+            arm,
+            cfg,
+            calib,
+            expected_tcp_load=exp_load,
+            forbid_ft_sensor=True,
+            max_tcp_offset_xyz_mm=payload_spec.max_tcp_offset_xyz_mm,
+        )
+        pre = run_gate1_preflight(
+            cfg,
+            calib,
+            plan,
+            q_initial=snap.q_initial,
+            dt_s=payload_spec.servo_dt_s,
+            tool_envelope=payload_spec,
+            rest_pose_q=payload_spec.park_q_rad,
+        )
+        sim_rep = run_gate2_sdk_sim(
+            arm,
+            cfg,
+            calib,
+            plan,
+            preflight_report=pre,
+            expected_tcp_load=exp_load,
+            forbid_ft_sensor=True,
+            max_tcp_offset_xyz_mm=payload_spec.max_tcp_offset_xyz_mm,
+        )
+        approval: MotionApproval = authorize_real_motion(
+            arm,
+            cfg,
+            calib,
+            plan,
+            confirm_real=confirm_real,
+            preflight_report=pre,
+            sdk_sim_report=sim_rep,
+            require_tier_progression=require_tier_progression,
+            regime_root=regime_dest_root,
+            payload_id=payload_spec.payload_id,
+            expected_tcp_load=exp_load,
+            forbid_ft_sensor=True,
+            max_tcp_offset_xyz_mm=payload_spec.max_tcp_offset_xyz_mm,
+        )
+
+        temp_start = _read_temperatures(arm, cfg.dof)
+        snap_dict = {
+            "firmware": snap.firmware,
+            "sdk_version": snap.sdk_version,
+            "controller_config": {
+                "tcp_load": snap.tcp_load,
+                "tcp_offset": snap.tcp_offset,
+                "gravity_direction": snap.gravity_direction,
+                "report_tau_or_i": snap.report_tau_or_i,
+                "is_simulation_robot": False,
+            },
+        }
+        switch_controller_mode(arm, 0)
+
+        with RT30000Recorder(target_ip) as rec:
+            cmd_log, speed_tier, _ = _execute_plan_with_recorder(arm, cfg, plan, rec)
+            records = rec.drain_records()
+
+        rest_err = _move_to_rest_pose(arm, cfg.dof, payload_spec.park_q_rad)
+        temp_end = _read_temperatures(arm, cfg.dof)
+        raw_arrays = packets_to_arrays(records, dof=cfg.dof, include_ft=False)
+        if cmd_log:
+            cmd_q, cmd_qd, cmd_qdd = align_cmd_stream(raw_arrays["host_mono_ns"], cmd_log, dof=cfg.dof)
+            raw_arrays["cmd_q"] = cmd_q
+            raw_arrays["cmd_qd"] = cmd_qd
+            raw_arrays["cmd_qdd"] = cmd_qdd
+
+        run_id = make_run_id(speed_tier if isinstance(plan, DynamicTrajectoryPlan) else plan.regime)
+        staging_dir = (
+            STAGING_ROOT / f"{cfg.name}_{cfg.expected_sn}" / payload_spec.payload_id / plan.regime / run_id
+        )
+        dest_dir = regime_dest_root / run_id
+        qa_passed, out_dir = _finalize_and_promote(
+            cfg,
+            snap_dict,
+            plan,
+            calib,
+            raw_arrays,
+            run_id=run_id,
+            speed_tier=speed_tier,
+            temp_start=temp_start,
+            temp_end=temp_end,
+            write_npz=True,
+            max_csv_bytes=9_500_000 if write_csv else 0,
+            target_hz=payload_spec.target_hz,
+            staging_dir=staging_dir,
+            dest_dir=dest_dir,
+            payload_config=payload_spec.to_manifest_dict(),
+            payload_spec=payload_spec,
+        )
+        if qa_passed:
+            build_datasets_index(DATASETS_ROOT)
+        err_f, warn_f, st_f = read_err_warn_state(arm)
+        return {
+            "approval_program_sha256": approval.program_sha256,
+            "payload": payload_spec.payload_id,
+            "regime": plan.regime,
+            "speed_tier": speed_tier,
+            "preflight": pre,
+            "sdk_sim": sim_rep,
+            "qa_passed": qa_passed,
+            "dataset_dir": str(out_dir),
+            "home_err_rad": rest_err,
             "final_state": {
                 "err": err_f,
                 "warn": warn_f,

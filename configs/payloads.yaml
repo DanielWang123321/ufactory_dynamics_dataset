@@ -1,0 +1,55 @@
+schema_version: 1
+mount_mode: direct_flange
+sampling:
+  target_hz: 250
+  servo_dt_s: 0.004
+safety_envelope:
+  radial_pad_m: 0.005
+  axial_pad_m: 0.005
+  min_self_distance_m: 0.015
+  min_floor_distance_m: 0.060
+  max_rne_torque_utilization: 0.85
+  max_tcp_offset_xyz_mm: 1.0
+robots:
+  xarm5:
+    rated_payload_kg: 3.0
+    allowed_payloads:
+    - 1kg
+    - 3kg
+  xarm6:
+    rated_payload_kg: 5.0
+    allowed_payloads:
+    - 1kg
+    - 3kg
+  xarm7:
+    rated_payload_kg: 3.5
+    allowed_payloads:
+    - 1kg
+    - 3kg
+  uf850:
+    rated_payload_kg: 5.0
+    allowed_payloads:
+    - 1kg
+    - 3kg
+  lite6:
+    rated_payload_kg: 0.6
+    allowed_payloads: []
+payloads:
+  1kg:
+    payload_id: 1kg
+    description: Direct flange screw-mounted 1.0 kg steel cylinder (h=26mm, d=80mm, geometric center CoM)
+    nominal_mass_kg: 1.000
+    measured_mass_ref_kg: 0.970
+    cylinder_height_m: 0.026
+    cylinder_diameter_m: 0.080
+    com_flange_mm: [0.0, 0.0, 13.0]
+    diaginertia_kg_m2: [0.00045633, 0.00045633, 0.00080000]
+  3kg:
+    payload_id: 3kg
+    description: Direct flange screw-mounted 3.0 kg steel cylinder (h=42mm, d=110mm, geometric center CoM)
+    nominal_mass_kg: 3.000
+    measured_mass_ref_kg: 3.027
+    cylinder_height_m: 0.042
+    cylinder_diameter_m: 0.110
+    com_flange_mm: [0.0, 0.0, 21.0]
+    diaginertia_kg_m2: [0.00270975, 0.00270975, 0.00453750]

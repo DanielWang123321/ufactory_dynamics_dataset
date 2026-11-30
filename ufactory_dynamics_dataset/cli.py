@@ -12,11 +12,15 @@ from typing import Any
 import yaml
 
 from .calibration import (
+    ToolEnvelopeSpec,
     export_kinematics_calibration,
+    load_direct_payload_spec,
+    load_direct_payload_specs,
     load_ft_payload_spec,
     load_ft_payload_specs,
     load_kinematics_calibration,
     verify_calibration_with_controller,
+    worst_direct_payload_spec,
 )
 from .cleaning import clean_and_differentiate
 from .config import (
@@ -38,6 +42,7 @@ from .session import (
     run_acquisition_pipeline,
     run_firmware_semantics_probe,
     run_ft_acquisition_pipeline,
+    run_payload_acquisition_pipeline,
 )
 from .trajectories import (
     build_d1_plan,
@@ -154,19 +159,20 @@ def _build_plan_for_regime(
     *,
     tier: str = "low",
     poses: Sequence[str] | None = None,
+    tool_envelope: ToolEnvelopeSpec | None = None,
 ) -> Any:
     if regime == "s1":
         return build_s1_plan(cfg, pose_subset=poses)
     if regime == "s2":
-        return build_s2_plan(cfg, calib)
+        return build_s2_plan(cfg, calib, tool_envelope=tool_envelope)
     if regime == "q1":
-        return build_q1_plan(cfg, calib)
+        return build_q1_plan(cfg, calib, tool_envelope=tool_envelope)
     if regime == "q2":
-        return build_q2_plan(cfg, calib)
+        return build_q2_plan(cfg, calib, tool_envelope=tool_envelope)
     if regime == "d1":
-        return build_d1_plan(cfg, calib, speed_tier=tier)
+        return build_d1_plan(cfg, calib, speed_tier=tier, tool_envelope=tool_envelope)
     if regime == "d2":
-        return build_d2_plan(cfg, calib, speed_tier=tier)
+        return build_d2_plan(cfg, calib, speed_tier=tier, tool_envelope=tool_envelope)
     raise ValueError(f"unsupported regime: {regime!r}")
 
 
@@ -180,7 +186,14 @@ def cli_traj_preflight(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="run 3D collision preflight across all configured F/T payload envelopes (0kg, 1kg, 3kg)",
     )
+    parser.add_argument(
+        "--payload",
+        default=None,
+        help="run 3D collision & RNE torque preflight for direct-flange payload(s) (e.g. 1kg, 3kg, or all)",
+    )
     args = parser.parse_args(argv)
+    if args.ft and args.payload is not None:
+        parser.error("--ft and --payload are mutually exclusive")
 
     if args.ft:
         for rname in _selected_robots(args.robot):
@@ -217,6 +230,56 @@ def cli_traj_preflight(argv: Sequence[str] | None = None) -> int:
         return 0
 
     regimes = ("s1", "s2", "q1", "q2", "d1", "d2") if args.regime == "all" else (args.regime,)
+    if args.payload is not None:
+        for rname in _selected_robots(args.robot):
+            cfg = load_robot_config(rname)
+            calib = load_kinematics_calibration(
+                cfg.calibration_file,
+                robot=cfg.name,
+                serial_number=cfg.expected_sn,
+                expected_sha256=cfg.calibration_sha256 or None,
+            )
+            allowed_specs = load_direct_payload_specs(cfg.name)
+            if not allowed_specs:
+                if args.robot == "all" and args.payload == "all":
+                    print(f"[PAYLOAD PREFLIGHT SKIP] {cfg.name}: no allowed direct payloads configured")
+                    continue
+                load_direct_payload_spec(args.payload, cfg.name)  # raises CalibrationError
+            selected_specs = (
+                allowed_specs
+                if args.payload == "all"
+                else {args.payload: load_direct_payload_spec(args.payload, cfg.name)}
+            )
+            worst_env = worst_direct_payload_spec(cfg.name)
+            for pid, spec in selected_specs.items():
+                for reg in regimes:
+                    tiers = (
+                        ("low", "med", "high")
+                        if (reg in ("d1", "d2") and args.regime == "all")
+                        else (args.tier,)
+                    )
+                    for t in tiers:
+                        plan = _build_plan_for_regime(cfg, calib, reg, tier=t, tool_envelope=worst_env)
+                        rep = run_gate1_preflight(
+                            cfg,
+                            calib,
+                            plan,
+                            dt_s=spec.servo_dt_s,
+                            tool_envelope=spec,
+                            rest_pose_q=spec.park_q_rad,
+                        )
+                        util_pct = rep.get("peak_rne_torque_utilization", 0.0) * 100.0
+                        worst_j = rep.get("peak_rne_joint", 0)
+                        print(
+                            f"[PAYLOAD PREFLIGHT PASS] {cfg.name} [{pid}] {reg}({t}): "
+                            f"samples={rep['samples_checked']}, "
+                            f"min_self={rep['min_self_distance_m'] * 1000:.1f} mm, "
+                            f"min_floor={rep['min_floor_distance_m'] * 1000:.1f} mm, "
+                            f"min_z={rep['min_link_z_m'] * 1000:.1f} mm, "
+                            f"peak_rne={util_pct:.1f}% (J{worst_j})"
+                        )
+        return 0
+
     for rname in _selected_robots(args.robot):
         cfg = load_robot_config(rname)
         calib = load_kinematics_calibration(
@@ -399,6 +462,77 @@ def cli_collect_ft(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
+def cli_collect_payload(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="collect-payload")
+    parser.add_argument("--robot", choices=ROBOT_NAMES, required=True)
+    parser.add_argument(
+        "--payload", required=True, help="direct-flange payload id from configs/payloads.yaml"
+    )
+    parser.add_argument("--regime", choices=("s1", "s2", "q1", "q2", "d1", "d2", "all"), default="all")
+    parser.add_argument("--tier", choices=("low", "med", "high", "all"), default="all")
+    parser.add_argument(
+        "--poses",
+        default=None,
+        help="comma-separated S1 pose IDs for smoke testing, e.g. 0,1,9",
+    )
+    parser.add_argument("--ip", default=None)
+    parser.add_argument("--confirm-real", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--skip-tier-check", action="store_true")
+    parser.add_argument("--csv", action="store_true", help="also emit raw_timeseries.csv when below 9.5 MB")
+    args = parser.parse_args(argv)
+
+    cfg = load_robot_config(args.robot)
+    calib = load_kinematics_calibration(
+        cfg.calibration_file,
+        robot=cfg.name,
+        serial_number=cfg.expected_sn,
+        expected_sha256=cfg.calibration_sha256 or None,
+    )
+    payload_spec = load_direct_payload_spec(args.payload, cfg.name)
+    worst_env = worst_direct_payload_spec(cfg.name)
+
+    pose_list = [p.strip() for p in args.poses.split(",") if p.strip()] if args.poses else None
+    regimes = ("s1", "s2", "q1", "q2", "d1", "d2") if args.regime == "all" else (args.regime,)
+    plans: list[Any] = []
+    for reg in regimes:
+        if reg in ("d1", "d2"):
+            tiers = ("low", "med", "high") if args.tier == "all" else (args.tier,)
+            for t in tiers:
+                plans.append(_build_plan_for_regime(cfg, calib, reg, tier=t, tool_envelope=worst_env))
+        else:
+            plans.append(
+                _build_plan_for_regime(
+                    cfg,
+                    calib,
+                    reg,
+                    poses=pose_list if reg == "s1" else None,
+                    tool_envelope=worst_env,
+                )
+            )
+
+    reports: list[dict[str, Any]] = []
+    for plan in plans:
+        rep = run_payload_acquisition_pipeline(
+            cfg,
+            calib,
+            payload_spec,
+            plan,
+            ip=args.ip,
+            confirm_real=args.confirm_real,
+            dry_run=args.dry_run,
+            require_tier_progression=not args.skip_tier_check,
+            write_csv=args.csv,
+        )
+        reports.append(rep)
+        if not args.dry_run and not rep.get("qa_passed"):
+            print(json.dumps({"reports": reports}, indent=2))
+            return 1
+
+    print(json.dumps(reports[0] if len(reports) == 1 else {"reports": reports}, indent=2))
+    return 0
+
+
 def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dataset-qa")
     parser.add_argument("run_dir", type=Path)
@@ -444,6 +578,14 @@ def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
     cleaned = clean_and_differentiate(raw)
     cleaned["run_id"] = ds.manifest.run_id
     target_hz = int(ds.manifest.sampling_stats.get("target_hz", 250))
+    payload_spec: ToolEnvelopeSpec | None = None
+    if (
+        ds.ft_raw is None
+        and ds.manifest.payload_config
+        and ds.manifest.payload_config.get("mount_mode") == "direct_flange"
+        and "payload_id" in ds.manifest.payload_config
+    ):
+        payload_spec = load_direct_payload_spec(str(ds.manifest.payload_config["payload_id"]), cfg.name)
     passed, summary, sampling_stats = evaluate_dataset_qa(
         cfg,
         ds.manifest.regime,
@@ -451,6 +593,7 @@ def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
         allow_subset=args.allow_subset,
         target_hz=target_hz,
         calib=calib,
+        payload_spec=payload_spec,
     )
 
     if args.promote and passed:
@@ -469,6 +612,7 @@ def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
             summary,
             cols,
             write_npz=(args.run_dir / "raw_timeseries.npz").is_file(),
+            max_csv_bytes=9_500_000 if (args.run_dir / "raw_timeseries.csv").is_file() else 0,
         )
         if (
             ds.ft_raw is not None
@@ -485,8 +629,10 @@ def cli_dataset_qa(argv: Sequence[str] | None = None) -> int:
                 / ds.manifest.regime
                 / ds.manifest.run_id
             )
+        elif payload_spec is not None:
+            dest = cfg.payload_dataset_root(payload_spec.payload_id) / ds.manifest.regime / ds.manifest.run_id
         else:
-            dest = cfg.dataset_root / ds.manifest.regime / ds.manifest.run_id
+            dest = cfg.payload_dataset_root("0kg") / ds.manifest.regime / ds.manifest.run_id
         if args.run_dir.resolve() != dest.resolve():
             final = promote_staging_to_datasets(args.run_dir, dest)
             print(f"[PROMOTED] {final}")

@@ -219,16 +219,16 @@ def apply_calibration_to_model(
 
 @dataclass(frozen=True)
 class ToolEnvelopeSpec:
-    """Rigid end-effector sensor + payload collision and inertia envelope specification."""
+    """Rigid end-effector sensor and/or payload collision and inertia envelope specification."""
 
     payload_id: str
     description: str
-    sensor_model: str
+    sensor_model: str | None
     sensor_mass_kg: float
     sensor_length_m: float
     sensor_radius_m: float
     sensor_com_flange_mm: tuple[float, float, float]
-    sensor_hull_stl: Path
+    sensor_hull_stl: Path | None
     external_mass_kg: float
     payload_height_m: float
     payload_radius_m: float
@@ -242,9 +242,38 @@ class ToolEnvelopeSpec:
     park_q_rad: tuple[float, ...]
     target_hz: int
     servo_dt_s: float
+    mount_mode: str = "ft_sensor"
+    diaginertia_kg_m2: tuple[float, float, float] | None = None
+    measured_mass_ref_kg: float | None = None
+    max_rne_torque_utilization: float = 0.85
+    max_tcp_offset_xyz_mm: float | None = None
 
     def to_manifest_dict(self) -> dict[str, Any]:
         """Return simulator-agnostic JSON-serializable payload config metadata."""
+        if self.mount_mode == "direct_flange":
+            out: dict[str, Any] = {
+                "mount_mode": "direct_flange",
+                "payload_id": self.payload_id,
+                "description": self.description,
+                "nominal_mass_kg": self.external_mass_kg,
+                "payload_height_m": self.payload_height_m,
+                "payload_diameter_m": 2.0 * self.payload_radius_m,
+                "com_flange_mm": list(self.total_com_flange_mm),
+                "total_flange_mass_kg": self.total_mass_kg,
+                "total_flange_com_mm": list(self.total_com_flange_mm),
+                "radial_pad_m": self.radial_pad_m,
+                "axial_pad_m": self.axial_pad_m,
+                "min_self_distance_m": self.min_self_distance_m,
+                "min_floor_distance_m": self.min_floor_distance_m,
+                "park_q_deg": np.round(np.rad2deg(self.park_q_rad), 4).tolist(),
+                "target_hz": self.target_hz,
+                "servo_dt_s": self.servo_dt_s,
+            }
+            if self.measured_mass_ref_kg is not None:
+                out["measured_mass_ref_kg"] = self.measured_mass_ref_kg
+            if self.diaginertia_kg_m2 is not None:
+                out["diaginertia_kg_m2"] = list(self.diaginertia_kg_m2)
+            return out
         return {
             "payload_id": self.payload_id,
             "description": self.description,
@@ -265,6 +294,127 @@ class ToolEnvelopeSpec:
             "target_hz": self.target_hz,
             "servo_dt_s": self.servo_dt_s,
         }
+
+
+def _solid_cylinder_diaginertia(
+    mass_kg: float, radius_m: float, height_m: float
+) -> tuple[float, float, float]:
+    if mass_kg <= 0.0:
+        return (0.0, 0.0, 0.0)
+    if radius_m <= 0.0 or height_m <= 0.0:
+        return (1e-6, 1e-6, 1e-6)
+    ixx = mass_kg * (3.0 * radius_m * radius_m + height_m * height_m) / 12.0
+    izz = 0.5 * mass_kg * radius_m * radius_m
+    return (float(ixx), float(ixx), float(izz))
+
+
+def load_direct_payload_specs(
+    robot_name: str,
+    *,
+    config_path: Path | None = None,
+) -> dict[str, ToolEnvelopeSpec]:
+    """Load allowed direct-flange payload envelopes for ``robot_name`` from ``configs/payloads.yaml``."""
+    rname = canonical_robot_name(robot_name)
+    path = Path(config_path) if config_path else CONFIGS_ROOT / "payloads.yaml"
+    if not path.is_file():
+        raise CalibrationError(f"direct payload config not found: {path}")
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    robots_map = raw.get("robots", {})
+    if rname not in robots_map:
+        raise CalibrationError(f"robot {rname!r} missing from {path}")
+    rob_cfg = robots_map[rname]
+    rated_kg = float(rob_cfg["rated_payload_kg"])
+    allowed = [str(item) for item in rob_cfg.get("allowed_payloads", [])]
+    dof = _expected_dof(rname)
+    park_deg = rob_cfg.get("park_q_deg", [0.0] * dof)
+    if len(park_deg) != dof:
+        raise CalibrationError(f"{path}: {rname}.park_q_deg length {len(park_deg)} != dof {dof}")
+    park_rad = tuple(float(v) for v in np.deg2rad(park_deg))
+
+    sampling = raw["sampling"]
+    env_cfg = raw["safety_envelope"]
+    payloads_raw = raw["payloads"]
+
+    out: dict[str, ToolEnvelopeSpec] = {}
+    for pid in allowed:
+        if pid not in payloads_raw:
+            raise CalibrationError(f"{path}: allowed payload {pid!r} for {rname!r} not defined")
+        pdata = payloads_raw[pid]
+        mass_kg = float(pdata["nominal_mass_kg"])
+        if mass_kg > rated_kg + 1e-9:
+            raise CalibrationError(
+                f"{path}: payload {pid!r} ({mass_kg:.3f} kg) exceeds "
+                f"{rname!r} rated payload ({rated_kg:.3f} kg)"
+            )
+        diam_m = float(pdata["cylinder_diameter_m"])
+        height_m = float(pdata["cylinder_height_m"])
+        radius_m = 0.5 * diam_m
+        com_mm = tuple(float(v) for v in pdata["com_flange_mm"])
+        diag_raw = pdata.get("diaginertia_kg_m2")
+        diag = (
+            tuple(float(v) for v in diag_raw)
+            if diag_raw is not None
+            else _solid_cylinder_diaginertia(mass_kg, radius_m, height_m)
+        )
+        meas_ref = pdata.get("measured_mass_ref_kg")
+        out[pid] = ToolEnvelopeSpec(
+            payload_id=pid,
+            description=str(pdata["description"]),
+            sensor_model=None,
+            sensor_mass_kg=0.0,
+            sensor_length_m=0.0,
+            sensor_radius_m=0.0,
+            sensor_com_flange_mm=(0.0, 0.0, 0.0),
+            sensor_hull_stl=None,
+            external_mass_kg=mass_kg,
+            payload_height_m=height_m,
+            payload_radius_m=radius_m,
+            com_sensor_output_mm=com_mm,
+            total_mass_kg=mass_kg,
+            total_com_flange_mm=com_mm,
+            radial_pad_m=float(env_cfg["radial_pad_m"]),
+            axial_pad_m=float(env_cfg["axial_pad_m"]),
+            min_self_distance_m=float(env_cfg["min_self_distance_m"]),
+            min_floor_distance_m=float(env_cfg["min_floor_distance_m"]),
+            park_q_rad=park_rad,
+            target_hz=int(sampling["target_hz"]),
+            servo_dt_s=float(sampling["servo_dt_s"]),
+            mount_mode="direct_flange",
+            diaginertia_kg_m2=diag,
+            measured_mass_ref_kg=float(meas_ref) if meas_ref is not None else None,
+            max_rne_torque_utilization=float(env_cfg.get("max_rne_torque_utilization", 0.85)),
+            max_tcp_offset_xyz_mm=float(env_cfg.get("max_tcp_offset_xyz_mm", 1.0)),
+        )
+    return out
+
+
+def load_direct_payload_spec(
+    payload_id: str,
+    robot_name: str,
+    *,
+    config_path: Path | None = None,
+) -> ToolEnvelopeSpec:
+    """Return one validated direct-flange :class:`ToolEnvelopeSpec`, failing closed if disallowed."""
+    rname = canonical_robot_name(robot_name)
+    specs = load_direct_payload_specs(rname, config_path=config_path)
+    if payload_id not in specs:
+        allowed = tuple(specs)
+        raise CalibrationError(
+            f"direct payload {payload_id!r} is not allowed for {rname!r}; allowed={allowed}"
+        )
+    return specs[payload_id]
+
+
+def worst_direct_payload_spec(
+    robot_name: str,
+    *,
+    config_path: Path | None = None,
+) -> ToolEnvelopeSpec:
+    """Return the largest-envelope allowed direct payload for ``robot_name``."""
+    specs = load_direct_payload_specs(robot_name, config_path=config_path)
+    if not specs:
+        raise CalibrationError(f"no direct payloads are allowed for {robot_name!r}")
+    return max(specs.values(), key=lambda s: (s.payload_radius_m, s.payload_height_m, s.total_mass_kg))
 
 
 def load_ft_payload_specs(
@@ -346,6 +496,9 @@ class ArmKinematicEnv:
         self.calib = calib
         self.tool_envelope = tool_envelope
         self._extra_tip_site_ids: list[int] = []
+        self._spec_for_dyn: mujoco.MjSpec | None = None
+        self._dyn_model: mujoco.MjModel | None = None
+        self._dyn_data: mujoco.MjData | None = None
 
         if tool_envelope is None:
             self.model = mujoco.MjModel.from_xml_path(str(cfg.preflight_xml))
@@ -355,33 +508,71 @@ class ArmKinematicEnv:
             self.model.geom_margin[active] = float(query_margin)
         else:
             spec = mujoco.MjSpec.from_file(str(cfg.preflight_xml))
-            spec.add_mesh(name="ft_sensor_hull", file=str(tool_envelope.sensor_hull_stl))
             flange_body = spec.body(f"link{cfg.dof}")
-            ft_body = flange_body.add_body(name="ft_sensor_base", pos=[0.0, 0.0, 0.0])
-            ft_body.add_geom(
-                name="ft_sensor_col",
-                type=mujoco.mjtGeom.mjGEOM_MESH,
-                meshname="ft_sensor_hull",
-                contype=1,
-                conaffinity=1,
-            )
-            ft_body.add_site(name="ft_tip_site", pos=[0.0, 0.0, tool_envelope.sensor_length_m])
             has_cyl = tool_envelope.payload_height_m > 0.0 and tool_envelope.payload_radius_m > 0.0
-            if has_cyl:
-                r_eff = tool_envelope.payload_radius_m + tool_envelope.radial_pad_m
-                h_half_eff = 0.5 * (tool_envelope.payload_height_m + tool_envelope.axial_pad_m)
-                pay_body = ft_body.add_body(
-                    name="payload_body", pos=[0.0, 0.0, tool_envelope.sensor_length_m]
+
+            if tool_envelope.mount_mode == "direct_flange" or tool_envelope.sensor_hull_stl is None:
+                com_m = [v * 1e-3 for v in tool_envelope.total_com_flange_mm]
+                diag = (
+                    tool_envelope.diaginertia_kg_m2
+                    if tool_envelope.diaginertia_kg_m2 is not None
+                    else _solid_cylinder_diaginertia(
+                        tool_envelope.total_mass_kg,
+                        tool_envelope.payload_radius_m,
+                        tool_envelope.payload_height_m,
+                    )
                 )
-                pay_body.add_geom(
-                    name="payload_col",
-                    type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-                    pos=[0.0, 0.0, h_half_eff],
-                    size=[r_eff, h_half_eff, 0.0],
+                body_kwargs: dict[str, Any] = {"name": "payload_body", "pos": [0.0, 0.0, 0.0]}
+                if tool_envelope.total_mass_kg > 0.0:
+                    body_kwargs.update(
+                        mass=float(tool_envelope.total_mass_kg),
+                        ipos=com_m,
+                        inertia=[float(v) for v in diag],
+                        explicitinertial=True,
+                    )
+                pay_body = flange_body.add_body(**body_kwargs)
+                if has_cyl:
+                    r_eff = tool_envelope.payload_radius_m + tool_envelope.radial_pad_m
+                    h_half_eff = 0.5 * (tool_envelope.payload_height_m + tool_envelope.axial_pad_m)
+                    pay_body.add_geom(
+                        name="payload_col",
+                        type=mujoco.mjtGeom.mjGEOM_CYLINDER,
+                        pos=[0.0, 0.0, h_half_eff],
+                        size=[r_eff, h_half_eff, 0.0],
+                        contype=1,
+                        conaffinity=1,
+                        mass=0.0,
+                        density=0.0,
+                    )
+                    pay_body.add_site(name="payload_tip_site", pos=[0.0, 0.0, 2.0 * h_half_eff])
+            else:
+                spec.add_mesh(name="ft_sensor_hull", file=str(tool_envelope.sensor_hull_stl))
+                ft_body = flange_body.add_body(name="ft_sensor_base", pos=[0.0, 0.0, 0.0])
+                ft_body.add_geom(
+                    name="ft_sensor_col",
+                    type=mujoco.mjtGeom.mjGEOM_MESH,
+                    meshname="ft_sensor_hull",
                     contype=1,
                     conaffinity=1,
                 )
-                pay_body.add_site(name="payload_tip_site", pos=[0.0, 0.0, 2.0 * h_half_eff])
+                ft_body.add_site(name="ft_tip_site", pos=[0.0, 0.0, tool_envelope.sensor_length_m])
+                if has_cyl:
+                    r_eff = tool_envelope.payload_radius_m + tool_envelope.radial_pad_m
+                    h_half_eff = 0.5 * (tool_envelope.payload_height_m + tool_envelope.axial_pad_m)
+                    pay_body = ft_body.add_body(
+                        name="payload_body", pos=[0.0, 0.0, tool_envelope.sensor_length_m]
+                    )
+                    pay_body.add_geom(
+                        name="payload_col",
+                        type=mujoco.mjtGeom.mjGEOM_CYLINDER,
+                        pos=[0.0, 0.0, h_half_eff],
+                        size=[r_eff, h_half_eff, 0.0],
+                        contype=1,
+                        conaffinity=1,
+                    )
+                    pay_body.add_site(name="payload_tip_site", pos=[0.0, 0.0, 2.0 * h_half_eff])
+
+            self._spec_for_dyn = spec.copy()
             margin_val = max(float(query_margin), 0.15)
             for geom in spec.geoms:
                 geom.margin = margin_val
@@ -494,6 +685,92 @@ class ArmKinematicEnv:
                 if v > v_max:
                     v_max = v
         return v_max
+
+    def payload_gravity_torque(
+        self,
+        q: Sequence[float],
+        mass_kg: float,
+        com_flange_m: Sequence[float],
+    ) -> np.ndarray:
+        """Pure-kinematics gravity torque ``-J_com(q)^T (m * g)`` of a flange-mounted payload."""
+        self.data.qpos[: self.dof] = np.asarray(q, dtype=np.float64).reshape(self.dof)
+        mujoco.mj_kinematics(self.model, self.data)
+        mujoco.mj_comPos(self.model, self.data)
+        p_site = self.data.site_xpos[self.site_id]
+        rot_site = self.data.site_xmat[self.site_id].reshape(3, 3)
+        p_com = p_site + rot_site @ np.asarray(com_flange_m, dtype=np.float64).reshape(3)
+        flange_bid = int(self.model.site_bodyid[self.site_id])
+        jacp = np.zeros((3, self.model.nv), dtype=np.float64)
+        mujoco.mj_jac(self.model, self.data, jacp, None, p_com, flange_bid)
+        f_grav = np.array([0.0, 0.0, -9.80665 * float(mass_kg)], dtype=np.float64)
+        return -(jacp[:, : self.dof].T @ f_grav)
+
+    def _ensure_dyn_model(self) -> tuple[mujoco.MjModel, mujoco.MjData]:
+        if self._dyn_model is None or self._dyn_data is None:
+            if self._spec_for_dyn is not None:
+                m_dyn = self._spec_for_dyn.copy().compile()
+            else:
+                m_dyn = mujoco.MjModel.from_xml_path(str(self.cfg.preflight_xml))
+            d_dyn = mujoco.MjData(m_dyn)
+            apply_calibration_to_model(m_dyn, self.calib, d_dyn)
+            m_dyn.dof_damping[:] = 0.0
+            m_dyn.dof_frictionloss[:] = 0.0
+            m_dyn.opt.disableflags |= (
+                mujoco.mjtDisableBit.mjDSBL_CONTACT
+                | mujoco.mjtDisableBit.mjDSBL_LIMIT
+                | mujoco.mjtDisableBit.mjDSBL_ACTUATION
+            )
+            self._dyn_model = m_dyn
+            self._dyn_data = d_dyn
+        return self._dyn_model, self._dyn_data
+
+    def max_rne_torque_utilization(
+        self,
+        q_traj: np.ndarray,
+        qd_traj: np.ndarray | None = None,
+        qdd_traj: np.ndarray | None = None,
+    ) -> dict[str, Any]:
+        """Compute peak rigid-body RNE torque utilization against ``cfg.effort_limits_nm``."""
+        m_dyn, d_dyn = self._ensure_dyn_model()
+        q_arr = np.atleast_2d(np.asarray(q_traj, dtype=np.float64))
+        n_pts = len(q_arr)
+        qd_arr = (
+            np.zeros((n_pts, self.dof), dtype=np.float64)
+            if qd_traj is None
+            else np.atleast_2d(np.asarray(qd_traj, dtype=np.float64))
+        )
+        qdd_arr = (
+            np.zeros((n_pts, self.dof), dtype=np.float64)
+            if qdd_traj is None
+            else np.atleast_2d(np.asarray(qdd_traj, dtype=np.float64))
+        )
+        limits = np.asarray(self.cfg.effort_limits_nm, dtype=np.float64)
+        peak_torques = np.zeros(self.dof, dtype=np.float64)
+        max_util = 0.0
+        worst_joint = 1
+        peak_torque_worst = 0.0
+
+        for qi, qdi, qddi in zip(q_arr, qd_arr, qdd_arr):
+            d_dyn.qpos[: self.dof] = qi[: self.dof]
+            d_dyn.qvel[: self.dof] = qdi[: self.dof]
+            d_dyn.qacc[: self.dof] = qddi[: self.dof]
+            mujoco.mj_inverse(m_dyn, d_dyn)
+            tau = np.abs(d_dyn.qfrc_inverse[: self.dof])
+            peak_torques = np.maximum(peak_torques, tau)
+            util = tau / limits
+            u_max = float(np.max(util))
+            if u_max > max_util:
+                max_util = u_max
+                j_idx = int(np.argmax(util))
+                worst_joint = j_idx + 1
+                peak_torque_worst = float(tau[j_idx])
+
+        return {
+            "max_utilization": max_util,
+            "worst_joint": worst_joint,
+            "peak_torque_nm": peak_torque_worst,
+            "peak_torques_nm": np.round(peak_torques, 4).tolist(),
+        }
 
 
 def get_robot_sn(arm: Any) -> str:

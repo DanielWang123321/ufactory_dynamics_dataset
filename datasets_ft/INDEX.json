@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at_utc": "2026-11-19T09:46:13.175033+00:00",
+  "generated_at_utc": "2026-11-30T07:56:57.776032+00:00",
   "total_runs": 9,
   "robots": {
     "xarm6": {
@@ -10,7 +10,12 @@
       "dof": 6,
       "calibration_path": "calibrations/xarm6_kinematics_L56A01.yaml",
       "calibration_sha256": "374295277732b8c9dd13c24c7937518f6c659a9aeffd7cf8a2ca2a51071580b9",
-      "run_count": 9
+      "run_count": 9,
+      "payloads": [
+        "0kg",
+        "1kg",
+        "3kg"
+      ]
     }
   },
   "runs": [

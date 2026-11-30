@@ -156,9 +156,7 @@ def test_ft_schema_roundtrip_and_bare_backcompat(tmp_path: Path) -> None:
     )
 
     ds_ft_root = tmp_path / "datasets_ft"
-    run_dir = (
-        ds_ft_root / f"{cfg.name}_{cfg.expected_sn}_AI1500TEST" / "1kg" / "ft_static_24poses" / "run0"
-    )
+    run_dir = ds_ft_root / f"{cfg.name}_{cfg.expected_sn}_AI1500TEST" / "1kg" / "ft_static_24poses" / "run0"
     save_dataset(run_dir, manifest, summary, cols, write_npz=True)
 
     loaded = load_dataset(run_dir)
@@ -171,7 +169,7 @@ def test_ft_schema_roundtrip_and_bare_backcompat(tmp_path: Path) -> None:
     assert idx["runs"][0]["payload_id"] == "1kg"
     assert idx["runs"][0]["ft_sensor_sn"] == "AI1500TEST"
 
-    bare_manifests = sorted((REPO_ROOT / "datasets").glob("*/static_s1_20poses/*/manifest.json"))
+    bare_manifests = sorted((REPO_ROOT / "datasets").glob("*/0kg/static_s1_20poses/*/manifest.json"))
     assert bare_manifests
     bare = load_dataset(bare_manifests[0].parent)
     assert bare.ft_raw is None
