@@ -4,7 +4,7 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-面向 UFACTORY 开发者与研究人员的五款机械臂（`lite6`、`xarm5`、`xarm6`、`xarm7`、`uf850`）真机运动学标定与 ~`248.5 Hz` 多负载关节动力学基准数据集（裸法兰 `0kg` 与直锁法兰负载 `1kg`，配置可扩展至 `3kg` / `0.5kg`），以及 `xarm6` 挂载 `AI1500` 六维力矩传感器的 ~`198.4 Hz` 多负载参考数据。全库当前包含 **70 组关节动力学数据**（`datasets/`，`50` 组裸法兰 `0kg` + `10` 组 `xarm6 1kg` + `10` 组 `xarm5 1kg`，`860,775` 帧、约 `321 MB`）与 **9 组六维力矩多负载数据**（`datasets_ft/`，`0kg / 1kg / 3kg`，`71,270` 帧、约 `71 MB`），统一采用仿真器中立的 **Dataset Schema v1.0** 格式，可直接用于惯量与摩擦辨识、负载与六维力/力矩动力学校验及仿真与真机一致性评估（如 `ufactory_mujoco`、`ufactory_genesis`、Pinocchio、Isaac Lab、Drake 等）。
+面向 UFACTORY 开发者与研究人员的五款机械臂（`lite6`、`xarm5`、`xarm6`、`xarm7`、`uf850`）真机运动学标定与 ~`248.5 Hz` 多负载关节动力学基准数据集（裸法兰 `0kg` 与直锁法兰负载 `1kg / 3kg`，配置可扩展至 `0.5kg`），以及 `xarm6` 挂载 `AI1500` 六维力矩传感器的 ~`198.4 Hz` 多负载参考数据。全库当前包含 **80 组关节动力学数据**（`datasets/`，`50` 组裸法兰 `0kg` + `10` 组 `xarm6 1kg` + `10` 组 `xarm5 1kg` + `10` 组 `xarm6 3kg`，`984,849` 帧、约 `342 MB`）与 **9 组六维力矩多负载数据**（`datasets_ft/`，`0kg / 1kg / 3kg`，`71,270` 帧、约 `71 MB`），统一采用仿真器中立的 **Dataset Schema v1.0** 格式，可直接用于惯量与摩擦辨识、负载与六维力/力矩动力学校验及仿真与真机一致性评估（如 `ufactory_mujoco`、`ufactory_genesis`、Pinocchio、Isaac Lab、Drake 等）。
 
 ---
 
@@ -107,7 +107,7 @@ $$\tau = \left(M(q) + \mathrm{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} +
 | --- | --- | --- | --- | --- |
 | `0kg` | 裸法兰（无外部砝码） | `[0.0, 0.0, 0.0]` | `[0, 0, 0]` | `lite6`、`xarm5`、`xarm6`、`xarm7`、`uf850`（各 10 组） |
 | `1kg` | `1.000 kg` 钢质圆柱（`h=26 mm, d=80 mm`，参考净重 `~0.970 kg`） | `[0.0, 0.0, 13.0]` | `[4.5633e-4, 4.5633e-4, 8.0000e-4]` | `xarm6`（全套 10 组：`124,109` 帧、`20.6 MB`，`S1` `m_est = 1.0038 kg`）、`xarm5`（全套 10 组：`116,476` 帧、`16.5 MB`，`S1` `m_est = 1.0021 kg`） |
-| `3kg` | `3.000 kg` 钢质圆柱（`h=42 mm, d=110 mm`，参考净重 `~3.027 kg`） | `[0.0, 0.0, 21.0]` | `[2.7098e-3, 2.7098e-3, 4.5375e-3]` | 已完成 `xarm5/6/7/uf850` 离线预检，待现场换装后采集 |
+| `3kg` | `3.000 kg` 钢质圆柱（`h=42 mm, d=110 mm`，参考净重 `~3.027 kg`） | `[0.0, 0.0, 21.0]` | `[2.7098e-3, 2.7098e-3, 4.5375e-3]` | `xarm6`（全套 10 组：`124,074` 帧、`20.6 MB`）；`xarm5/7/uf850` 已完成离线预检，待现场换装 |
 
 ### 六维力矩传感器（`AI1500`）多负载数据集（`datasets_ft/`，共 9 组）
 
@@ -123,7 +123,7 @@ $$\tau = \left(M(q) + \mathrm{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} +
 
 ## 4. 数据格式规范（Schema v1.0）
 
-全局索引 [`datasets/INDEX.json`](datasets/INDEX.json) 汇总了全部 70 组 `250 Hz` 关节动力学数据（含 `0kg` 裸法兰与直锁负载，每条均标注 `payload_id`），[`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) 汇总了全部 9 组六维力矩多负载数据（含相对路径、帧数、实测采样率与文件 SHA-256 校验值）。每组数据目录（`datasets/<robot>_<SN>/<payload_id>/<regime>/<run_id>/` 或 `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`）包含：
+全局索引 [`datasets/INDEX.json`](datasets/INDEX.json) 汇总了全部 80 组 `250 Hz` 关节动力学数据（含 `0kg` 裸法兰与直锁负载，每条均标注 `payload_id`），[`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) 汇总了全部 9 组六维力矩多负载数据（含相对路径、帧数、实测采样率与文件 SHA-256 校验值）。每组数据目录（`datasets/<robot>_<SN>/<payload_id>/<regime>/<run_id>/` 或 `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`）包含：
 
 - **`manifest.json`**：元数据头（`robot_key`、`dof`、`serial_number`、`firmware`、`calibration_path` 与 `calibration_sha256`、`controller_config`、起止电机温度 `thermal_snapshot`、采样统计 `sampling_stats`、固件特性说明 `firmware_notes`、`qa_status`）。
 - **`summary.json`**：按 `segment_id` 聚合的统计量与分项质量评估指标。
