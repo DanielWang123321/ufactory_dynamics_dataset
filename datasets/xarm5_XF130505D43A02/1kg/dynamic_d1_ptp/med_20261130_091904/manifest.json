@@ -1,0 +1,135 @@
+{
+  "schema_version": "1.0",
+  "robot_key": "xarm5_1305",
+  "robot_name": "xarm5",
+  "dof": 5,
+  "serial_number": "XF130505D43A02",
+  "firmware": "5,5,XF1305,AC1320,v2.8.2",
+  "sdk_version": "1.18.4",
+  "calibration_path": "calibrations/xarm5_kinematics_D43A02.yaml",
+  "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+  "controller_config": {
+    "tcp_load": [
+      1.0,
+      [
+        0.0,
+        0.0,
+        13.0
+      ]
+    ],
+    "tcp_offset": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "gravity_direction": [
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "report_tau_or_i": 0,
+    "is_simulation_robot": false
+  },
+  "thermal_snapshot": {
+    "temp_start_c": [
+      29.0,
+      34.0,
+      36.0,
+      36.0,
+      36.0
+    ],
+    "temp_end_c": [
+      29.0,
+      34.0,
+      36.0,
+      36.0,
+      36.0
+    ]
+  },
+  "regime": "dynamic_d1_ptp",
+  "run_id": "med_20261130_091904",
+  "speed_tier": "med",
+  "recipe_path": "configs/robots.yaml",
+  "program_sha256": "e56b10daf3f3a8ce392d6761e72316e4d26f402ef6661074237de5a9650ee27f",
+  "sampling_stats": {
+    "packet_bytes": 804,
+    "target_hz": 250,
+    "frame_count": 2403,
+    "actual_hz_median": 248.13895781637717,
+    "dt_us_p99": 4693.519999999962,
+    "dt_us_max": 5887,
+    "dt_le_6500us_frac": 1.0,
+    "drop_count": 0,
+    "storage_format": "npz"
+  },
+  "firmware_notes": {
+    "probed": true,
+    "probed_robot": "xarm6",
+    "probed_sn": "XI130505L56A01",
+    "firmware": "6,6,XI1305,AC1310,v2.8.2",
+    "mode0_target_qd_max_abs": 0.2618428170681,
+    "mode0_target_qdd_max_abs": 1.0003316402435303,
+    "mode1_target_qd_max_abs": 0.2275390923023224,
+    "mode1_target_qdd_max_abs": 17.433517456054688,
+    "actual_qd_lag_vs_zero_phase_ms": 28.182,
+    "actual_qdd_lag_vs_zero_phase_ms": 40.26,
+    "j2_tau_vs_current_slope_nm_per_a": -0.6789957350651094,
+    "j2_tau_vs_current_intercept_nm": -6.694130005909945,
+    "j2_tau_vs_current_r2": 0.08109975645863886,
+    "home_err_rad": 0.0
+  },
+  "qa_status": "PASS",
+  "qa_checks": {
+    "stream_finite": true,
+    "stream_monotonic": true,
+    "hz_median_ge_200": true,
+    "dt_le_6500us_frac": 1.0,
+    "dt_us_max": 5887,
+    "no_stop_state": true,
+    "controller_target_tracking_ok": true,
+    "host_cmd_tracking_ok": true
+  },
+  "created_at_utc": "2026-11-30T09:19:04.579856+00:00",
+  "git_sha": "02ab16b",
+  "payload_config": {
+    "mount_mode": "direct_flange",
+    "payload_id": "1kg",
+    "description": "Direct flange screw-mounted 1.0 kg steel cylinder (h=26mm, d=80mm, geometric center CoM)",
+    "nominal_mass_kg": 1.0,
+    "payload_height_m": 0.026,
+    "payload_diameter_m": 0.08,
+    "com_flange_mm": [
+      0.0,
+      0.0,
+      13.0
+    ],
+    "total_flange_mass_kg": 1.0,
+    "total_flange_com_mm": [
+      0.0,
+      0.0,
+      13.0
+    ],
+    "radial_pad_m": 0.005,
+    "axial_pad_m": 0.005,
+    "min_self_distance_m": 0.015,
+    "min_floor_distance_m": 0.06,
+    "park_q_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "target_hz": 250,
+    "servo_dt_s": 0.004,
+    "measured_mass_ref_kg": 0.97,
+    "diaginertia_kg_m2": [
+      0.00045633,
+      0.00045633,
+      0.0008
+    ]
+  }
+}

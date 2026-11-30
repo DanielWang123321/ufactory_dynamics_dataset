@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at_utc": "2026-11-30T08:31:01.999933+00:00",
-  "total_runs": 60,
+  "generated_at_utc": "2026-11-30T09:22:47.534689+00:00",
+  "total_runs": 70,
   "robots": {
     "lite6": {
       "robot_name": "lite6",
@@ -34,9 +34,10 @@
       "dof": 5,
       "calibration_path": "calibrations/xarm5_kinematics_D43A02.yaml",
       "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
-      "run_count": 10,
+      "run_count": 20,
       "payloads": [
-        "0kg"
+        "0kg",
+        "1kg"
       ]
     },
     "xarm6": {
@@ -1067,6 +1068,316 @@
         }
       },
       "payload_id": "0kg"
+    },
+    {
+      "robot_name": "xarm5",
+      "robot_key": "xarm5_1305",
+      "serial_number": "XF130505D43A02",
+      "dof": 5,
+      "regime": "dynamic_d1_ptp",
+      "speed_tier": "high",
+      "run_id": "high_20261130_091939",
+      "path": "datasets/xarm5_XF130505D43A02/1kg/dynamic_d1_ptp/high_20261130_091939",
+      "frame_count": 2098,
+      "actual_hz_median": 248.32381425378694,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "e0ae97ec6c4e9d11846231aa8313340f416b049b6513973811ca3c6576f16e6f",
+      "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+      "files": {
+        "manifest.json": {
+          "sha256": "aaf09de0eda9a94d071cd6527ccb4cd2e1fb1eccd1651796a9d283301b400a9e",
+          "size_bytes": 3231
+        },
+        "raw_timeseries.npz": {
+          "sha256": "a2956418ae32ac97a9435860e741a40d5ab18e6b92ce8744ffe457d10f6f3b1e",
+          "size_bytes": 617298
+        },
+        "summary.json": {
+          "sha256": "f166e8b668071949a1fe2c46306732a2c29b2253e8086b77d9f52a076d6d4e32",
+          "size_bytes": 13256
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm5",
+      "robot_key": "xarm5_1305",
+      "serial_number": "XF130505D43A02",
+      "dof": 5,
+      "regime": "dynamic_d1_ptp",
+      "speed_tier": "low",
+      "run_id": "low_20261130_091827",
+      "path": "datasets/xarm5_XF130505D43A02/1kg/dynamic_d1_ptp/low_20261130_091827",
+      "frame_count": 4080,
+      "actual_hz_median": 248.20054604120128,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "6293fe60c44603eee8e5bfb2d443d527f6655bb52c590ddf271641223944ac6e",
+      "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+      "files": {
+        "manifest.json": {
+          "sha256": "619463225463c1036571da9ad6d55052bd1f1b7674ff5c6a7f42791e798629dd",
+          "size_bytes": 3228
+        },
+        "raw_timeseries.npz": {
+          "sha256": "71685fdbc9fce9bd1f621d51b79c9197bb70173dad5bacb515cc01cc42c84a7d",
+          "size_bytes": 1219705
+        },
+        "summary.json": {
+          "sha256": "9a37a61d6aeb46dfb12d5be41d2ad022886d3c361b8f121c369e487b6052937b",
+          "size_bytes": 13242
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm5",
+      "robot_key": "xarm5_1305",
+      "serial_number": "XF130505D43A02",
+      "dof": 5,
+      "regime": "dynamic_d1_ptp",
+      "speed_tier": "med",
+      "run_id": "med_20261130_091904",
+      "path": "datasets/xarm5_XF130505D43A02/1kg/dynamic_d1_ptp/med_20261130_091904",
+      "frame_count": 2403,
+      "actual_hz_median": 248.13895781637717,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "e56b10daf3f3a8ce392d6761e72316e4d26f402ef6661074237de5a9650ee27f",
+      "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+      "files": {
+        "manifest.json": {
+          "sha256": "0ff38efdae0dc310cc904fd999cb31ef597c76d2902983f527bec241ed7bc402",
+          "size_bytes": 3228
+        },
+        "raw_timeseries.npz": {
+          "sha256": "13d228d83cf63567961663bef0c4d3283bda7913135f82ce0c40b5e7b2177c55",
+          "size_bytes": 711801
+        },
+        "summary.json": {
+          "sha256": "aef49c1992e3a72473e514f37f8638763c43796187b130b776ad489034ab94d8",
+          "size_bytes": 13234
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm5",
+      "robot_key": "xarm5_1305",
+      "serial_number": "XF130505D43A02",
+      "dof": 5,
+      "regime": "dynamic_d2_fourier",
+      "speed_tier": "high",
+      "run_id": "high_20261130_092244",
+      "path": "datasets/xarm5_XF130505D43A02/1kg/dynamic_d2_fourier/high_20261130_092244",
+      "frame_count": 7422,
+      "actual_hz_median": 248.20054604120128,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "5bbbdbe36e56358bedbc252ce4f6387624cd7823b1bf598e9d97064cfa0ceb04",
+      "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+      "files": {
+        "manifest.json": {
+          "sha256": "988807590cf1a815e3bbba38d8ee824df231082e998cf7d9661919407b25d738",
+          "size_bytes": 3277
+        },
+        "raw_timeseries.npz": {
+          "sha256": "65c6ea7f09e7fc09a6c7f04718c5038ce3595c29b496b98136c5db8b0f2b457e",
+          "size_bytes": 2399946
+        },
+        "summary.json": {
+          "sha256": "591e2d3da43aba1854c1a77287a6ca47e48521a6bf376f1445459900986973e4",
+          "size_bytes": 4798
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm5",
+      "robot_key": "xarm5_1305",
+      "serial_number": "XF130505D43A02",
+      "dof": 5,
+      "regime": "dynamic_d2_fourier",
+      "speed_tier": "low",
+      "run_id": "low_20261130_092039",
+      "path": "datasets/xarm5_XF130505D43A02/1kg/dynamic_d2_fourier/low_20261130_092039",
+      "frame_count": 7423,
+      "actual_hz_median": 248.20054604120128,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "48142b95ec8ebd3c20f4bed25d600364ac71d9fbf1fbe1c2a0f5071776194401",
+      "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+      "files": {
+        "manifest.json": {
+          "sha256": "e22d9a3ad8d3686bf97a086e5f019cd48f5ea87f717e3735ebe6d8b2ad53d6cf",
+          "size_bytes": 3285
+        },
+        "raw_timeseries.npz": {
+          "sha256": "c237e04eb313fbbd61c8f13e93a598f5df8e49d73dc22c6ca2210537aa770d56",
+          "size_bytes": 2355465
+        },
+        "summary.json": {
+          "sha256": "990f57a7389062f0f07723eacb1100c7a3011b21d9d0deb32941d12a0f991d5d",
+          "size_bytes": 4785
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm5",
+      "robot_key": "xarm5_1305",
+      "serial_number": "XF130505D43A02",
+      "dof": 5,
+      "regime": "dynamic_d2_fourier",
+      "speed_tier": "med",
+      "run_id": "med_20261130_092138",
+      "path": "datasets/xarm5_XF130505D43A02/1kg/dynamic_d2_fourier/med_20261130_092138",
+      "frame_count": 7424,
+      "actual_hz_median": 248.26216484607747,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "9a5ff3b23691ca20e9dafdcc603d0473d999dd197f55b5f9e1d0eba6f298589e",
+      "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+      "files": {
+        "manifest.json": {
+          "sha256": "32bbe49af8785149b64ffa6818fb59393249a9209895d27297f2a6d7867bbe30",
+          "size_bytes": 3285
+        },
+        "raw_timeseries.npz": {
+          "sha256": "2a09b6042896a8d15380009ba8b7defa1f245e21e360bd67b30bf027be4587e4",
+          "size_bytes": 2389367
+        },
+        "summary.json": {
+          "sha256": "eeb2bd62b095f6c521e0e8f15db033fba7814036eb680e4a6b816cbc6afb2474",
+          "size_bytes": 4791
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm5",
+      "robot_key": "xarm5_1305",
+      "serial_number": "XF130505D43A02",
+      "dof": 5,
+      "regime": "quasistatic_q1",
+      "speed_tier": "quasistatic_2_5_10deg",
+      "run_id": "quasistatic_q1_20261130_091624",
+      "path": "datasets/xarm5_XF130505D43A02/1kg/quasistatic_q1/quasistatic_q1_20261130_091624",
+      "frame_count": 37990,
+      "actual_hz_median": 248.32381425378694,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "e24425672efdf310e6545e45b7fcca3173f55e86926f83dbd22b6018f167d4be",
+      "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+      "files": {
+        "manifest.json": {
+          "sha256": "0011c28977fcddbe344dcebcac62b6f172c9c7ad2796268cb9a4f11c40990b14",
+          "size_bytes": 3262
+        },
+        "raw_timeseries.npz": {
+          "sha256": "bacf0bd9eb072da9107f87a6e371980f533dc73df223dc79d90059f44d67f4dc",
+          "size_bytes": 2783953
+        },
+        "summary.json": {
+          "sha256": "73a15adc2a46ba8b2ce6174dfa250e0e02959b7ad63cdb5bd1add9218a58bc69",
+          "size_bytes": 43943
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm5",
+      "robot_key": "xarm5_1305",
+      "serial_number": "XF130505D43A02",
+      "dof": 5,
+      "regime": "quasistatic_q2",
+      "speed_tier": "quasistatic_2_5_10deg",
+      "run_id": "quasistatic_q2_20261130_091735",
+      "path": "datasets/xarm5_XF130505D43A02/1kg/quasistatic_q2/quasistatic_q2_20261130_091735",
+      "frame_count": 10478,
+      "actual_hz_median": 248.26216484607747,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "0dc792be0fd123585fae936d1d2b9d73bae0fd70d6f4fdeb4154b3b04b982e03",
+      "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+      "files": {
+        "manifest.json": {
+          "sha256": "363daf06d8f323f7d13c0496389dce7bd0e64300c09e037078fbc35540860665",
+          "size_bytes": 3263
+        },
+        "raw_timeseries.npz": {
+          "sha256": "e5b6ff2b7900ed7f28356ca1e1cd49bdb476112e66bb483b91b713a513df5ad1",
+          "size_bytes": 1579677
+        },
+        "summary.json": {
+          "sha256": "2f1cdc988259fdbba581ea8c141170a06374232d6f7f908978ccf9ab18491baf",
+          "size_bytes": 9320
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm5",
+      "robot_key": "xarm5_1305",
+      "serial_number": "XF130505D43A02",
+      "dof": 5,
+      "regime": "static_s1_20poses",
+      "speed_tier": "static_le40deg",
+      "run_id": "static_s1_20poses_20261130_090700",
+      "path": "datasets/xarm5_XF130505D43A02/1kg/static_s1_20poses/static_s1_20poses_20261130_090700",
+      "frame_count": 14862,
+      "actual_hz_median": 248.26216484607747,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "2d976db89875015af9fcb89e6004ef8fcb28b342bb1de90c54d674b25384924f",
+      "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+      "files": {
+        "manifest.json": {
+          "sha256": "a7888b32f139984615d20b2cf9afb59904b8e94c29f3a3e8a3acca5b8a13f44f",
+          "size_bytes": 3289
+        },
+        "raw_timeseries.npz": {
+          "sha256": "449a3b0ef0a1ba1cfa5abcfd6a05493d0315a75a037fe7667e1252cec6d4446f",
+          "size_bytes": 914012
+        },
+        "summary.json": {
+          "sha256": "3e446b0d6e355c080971cb1fa0886c2a9da6d3cd103c6f73c3673bbeb1664151",
+          "size_bytes": 24888
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "xarm5",
+      "robot_key": "xarm5_1305",
+      "serial_number": "XF130505D43A02",
+      "dof": 5,
+      "regime": "static_s2_grid",
+      "speed_tier": "static_le40deg",
+      "run_id": "static_s2_grid_20261130_091233",
+      "path": "datasets/xarm5_XF130505D43A02/1kg/static_s2_grid/static_s2_grid_20261130_091233",
+      "frame_count": 22296,
+      "actual_hz_median": 248.26216484607747,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "9ac0121bda0180d192adbc43281a7690fed4805c1e58ec2e726398d88544c8dc",
+      "calibration_sha256": "6d29b5dc5e8299532f53201e7eb5e50530cdb69502aa18c53f5213157a3d560d",
+      "files": {
+        "manifest.json": {
+          "sha256": "730d8daaf5948c9a8810dec466cc40a32261c24cdfa27902309d2250051bb84a",
+          "size_bytes": 3194
+        },
+        "raw_timeseries.npz": {
+          "sha256": "a65fea88be4a2284bdab79a0ffd5b618a55bd1d2926871e1c9b080743d68a892",
+          "size_bytes": 1306056
+        },
+        "summary.json": {
+          "sha256": "a2da03a3969c865c6eb147093939ef075bcc864104d2b4370e94fc429d4cd1ec",
+          "size_bytes": 36576
+        }
+      },
+      "payload_id": "1kg"
     },
     {
       "robot_name": "xarm6",
