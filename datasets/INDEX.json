@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
-  "generated_at_utc": "2026-11-30T10:03:55.996018+00:00",
-  "total_runs": 80,
+  "generated_at_utc": "2026-11-30T10:29:32.534185+00:00",
+  "total_runs": 90,
   "robots": {
     "lite6": {
       "robot_name": "lite6",
@@ -22,9 +22,10 @@
       "dof": 6,
       "calibration_path": "calibrations/uf850_kinematics_F54B07.yaml",
       "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
-      "run_count": 10,
+      "run_count": 20,
       "payloads": [
-        "0kg"
+        "0kg",
+        "1kg"
       ]
     },
     "xarm5": {
@@ -735,6 +736,316 @@
         }
       },
       "payload_id": "0kg"
+    },
+    {
+      "robot_name": "uf850",
+      "robot_key": "uf850",
+      "serial_number": "FX851005F54B07",
+      "dof": 6,
+      "regime": "dynamic_d1_ptp",
+      "speed_tier": "high",
+      "run_id": "high_20261130_102628",
+      "path": "datasets/uf850_FX851005F54B07/1kg/dynamic_d1_ptp/high_20261130_102628",
+      "frame_count": 2153,
+      "actual_hz_median": 248.20054604120128,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "e55bea51c5e69f0db6ab11ed7d6f786771ba892a20c62b6299ba2144028af9f8",
+      "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+      "files": {
+        "manifest.json": {
+          "sha256": "ae45fa6a8508392738e721def8782e0fa1e642d9dfbfd46fbbc275265b9bc5b0",
+          "size_bytes": 3265
+        },
+        "raw_timeseries.npz": {
+          "sha256": "ced746bd63b0ebc9a39019b10d37add807c893d1b000566ab435ade7406161d0",
+          "size_bytes": 757313
+        },
+        "summary.json": {
+          "sha256": "2bad5ca37238c8092b818e1258fb942bd5f1649a045d515df54ff85f4a0beb43",
+          "size_bytes": 14659
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "uf850",
+      "robot_key": "uf850",
+      "serial_number": "FX851005F54B07",
+      "dof": 6,
+      "regime": "dynamic_d1_ptp",
+      "speed_tier": "low",
+      "run_id": "low_20261130_102515",
+      "path": "datasets/uf850_FX851005F54B07/1kg/dynamic_d1_ptp/low_20261130_102515",
+      "frame_count": 4079,
+      "actual_hz_median": 248.20054604120128,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "567b81d4e6278f7b2740bc9b45a02a67375512b04acf4b0d4d0ceac811709ef3",
+      "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+      "files": {
+        "manifest.json": {
+          "sha256": "a8ca8e1de770b415617d61387a8cc93f16967fedb27d0b1ae90bf1c430cf8049",
+          "size_bytes": 3251
+        },
+        "raw_timeseries.npz": {
+          "sha256": "aeb558ba1f42755231a88e9ab0313ee7d25a5a7bc6627747567952a4a809037a",
+          "size_bytes": 1459436
+        },
+        "summary.json": {
+          "sha256": "1ab74707fc8e9325c4baea2c5320169897aec1ea260219fe6861dbd8d0fe14f0",
+          "size_bytes": 14642
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "uf850",
+      "robot_key": "uf850",
+      "serial_number": "FX851005F54B07",
+      "dof": 6,
+      "regime": "dynamic_d1_ptp",
+      "speed_tier": "med",
+      "run_id": "med_20261130_102553",
+      "path": "datasets/uf850_FX851005F54B07/1kg/dynamic_d1_ptp/med_20261130_102553",
+      "frame_count": 2402,
+      "actual_hz_median": 248.26216484607747,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "4c423bed8effedbecc1f99c14f03e186a91a36796d85cfc7f619602fc3f352cb",
+      "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+      "files": {
+        "manifest.json": {
+          "sha256": "be01dea2205dd1afeac6bfb9bc9f0cd3a7735e676a434e0910041ec37dbab520",
+          "size_bytes": 3250
+        },
+        "raw_timeseries.npz": {
+          "sha256": "bab7aeec0871de5643ee42f70c561160cce683540560a1fa54b4a072d040b404",
+          "size_bytes": 849821
+        },
+        "summary.json": {
+          "sha256": "8ca7f438a805c4be84641f91ddee4bfd76c39c6f1a12bc1cfc6ff62da9e29bfa",
+          "size_bytes": 14646
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "uf850",
+      "robot_key": "uf850",
+      "serial_number": "FX851005F54B07",
+      "dof": 6,
+      "regime": "dynamic_d2_fourier",
+      "speed_tier": "high",
+      "run_id": "high_20261130_102929",
+      "path": "datasets/uf850_FX851005F54B07/1kg/dynamic_d2_fourier/high_20261130_102929",
+      "frame_count": 7420,
+      "actual_hz_median": 248.20054604120128,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "d6d1975258b64a168a971c5c4b2ae8cd9dc5371468b90c1d9ee7ecb0fb594d8f",
+      "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+      "files": {
+        "manifest.json": {
+          "sha256": "efbc2c222267f9e2aee62e4fadec6ba8a224bcbc7313efad0a00a0e886612d2b",
+          "size_bytes": 3322
+        },
+        "raw_timeseries.npz": {
+          "sha256": "0bbbf4b988a4d8605d74c968955f79a6e3fbfdbbe5b544be7f0f3eafe71b3436",
+          "size_bytes": 2846329
+        },
+        "summary.json": {
+          "sha256": "5fb4c9dbeb0f15294a0b7cc5cb050799b78798231dbb812ac59c5cd4c2fe8b0d",
+          "size_bytes": 5180
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "uf850",
+      "robot_key": "uf850",
+      "serial_number": "FX851005F54B07",
+      "dof": 6,
+      "regime": "dynamic_d2_fourier",
+      "speed_tier": "low",
+      "run_id": "low_20261130_102730",
+      "path": "datasets/uf850_FX851005F54B07/1kg/dynamic_d2_fourier/low_20261130_102730",
+      "frame_count": 7421,
+      "actual_hz_median": 248.20054604120128,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "67544088ff52a682fc84dbb4a4bb41097b2e3b226a1e1d85a92032d80fb19316",
+      "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+      "files": {
+        "manifest.json": {
+          "sha256": "b888554f87e965f724005b5dae651b6c08483e94c9b6ccff032e360fa934b4c6",
+          "size_bytes": 3318
+        },
+        "raw_timeseries.npz": {
+          "sha256": "4bb7a5c3ded9ad9aa6dc3d40f8f90d7feca4c3be5539572ebec78e0c3c5711bf",
+          "size_bytes": 2814688
+        },
+        "summary.json": {
+          "sha256": "9fe343330a1e479a6aec6318504cba1caa42cd24429e7206e81ce0e8ea890ccb",
+          "size_bytes": 5188
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "uf850",
+      "robot_key": "uf850",
+      "serial_number": "FX851005F54B07",
+      "dof": 6,
+      "regime": "dynamic_d2_fourier",
+      "speed_tier": "med",
+      "run_id": "med_20261130_102830",
+      "path": "datasets/uf850_FX851005F54B07/1kg/dynamic_d2_fourier/med_20261130_102830",
+      "frame_count": 7420,
+      "actual_hz_median": 248.20054604120128,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "ea72270d30065d3207b1a48b5b48ddf9368eb902bbd8cd2b0abc5f2b1c3f2ec7",
+      "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+      "files": {
+        "manifest.json": {
+          "sha256": "e8e9d6094e995c6f0e70bf1ae03e0c684d24367a1e80f38d79acb421eadb1cbd",
+          "size_bytes": 3318
+        },
+        "raw_timeseries.npz": {
+          "sha256": "2a3b0ae9626f49ba7d68e11ed8a504d1275cd06472506f043ed63eda9e75eb98",
+          "size_bytes": 2838005
+        },
+        "summary.json": {
+          "sha256": "352df353c9e1440d242de8d9e609dbdbc8937b0e45b1eb04af2aa7bf21169dfc",
+          "size_bytes": 5187
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "uf850",
+      "robot_key": "uf850",
+      "serial_number": "FX851005F54B07",
+      "dof": 6,
+      "regime": "quasistatic_q1",
+      "speed_tier": "quasistatic_2_5_10deg",
+      "run_id": "quasistatic_q1_20261130_102310",
+      "path": "datasets/uf850_FX851005F54B07/1kg/quasistatic_q1/quasistatic_q1_20261130_102310",
+      "frame_count": 45494,
+      "actual_hz_median": 248.32381425378694,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "e7700a63cc3351248ecd4cbe46c215ed1e6a1c9ec248d1072a474d4185e53a79",
+      "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+      "files": {
+        "manifest.json": {
+          "sha256": "a39ca07b79f0ee03de010716a0409b907ff8cbb1e6f9b8512ffdc2aecd969d68",
+          "size_bytes": 3295
+        },
+        "raw_timeseries.npz": {
+          "sha256": "eb337c03ffb55937a7b01e3cc02f4f67a3e73ab86d26b06fc909707575a52463",
+          "size_bytes": 3947083
+        },
+        "summary.json": {
+          "sha256": "b28b7100c51581bcbff401c3cff2210b1b5b9dc14714ccf451e0cf051532ea33",
+          "size_bytes": 57369
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "uf850",
+      "robot_key": "uf850",
+      "serial_number": "FX851005F54B07",
+      "dof": 6,
+      "regime": "quasistatic_q2",
+      "speed_tier": "quasistatic_2_5_10deg",
+      "run_id": "quasistatic_q2_20261130_102422",
+      "path": "datasets/uf850_FX851005F54B07/1kg/quasistatic_q2/quasistatic_q2_20261130_102422",
+      "frame_count": 10474,
+      "actual_hz_median": 248.26216484607747,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "9650ef1c2bae4371e69837fcb170b47d472af010a5082314cc1d8c478f8506f2",
+      "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+      "files": {
+        "manifest.json": {
+          "sha256": "6161305e8cdb4b5dc3fd272c42db578f236fe6a833b2dc88d9eac18d8f247376",
+          "size_bytes": 3295
+        },
+        "raw_timeseries.npz": {
+          "sha256": "1353e655df334997f5533c72f835192a592e7da6c35109f7f385a598daab3adf",
+          "size_bytes": 1926099
+        },
+        "summary.json": {
+          "sha256": "4486282fac7a1a906e1b1bed13e6f4345a366496e3f9529160051862cd9f8820",
+          "size_bytes": 10191
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "uf850",
+      "robot_key": "uf850",
+      "serial_number": "FX851005F54B07",
+      "dof": 6,
+      "regime": "static_s1_20poses",
+      "speed_tier": "static_le40deg",
+      "run_id": "static_s1_20poses_20261130_101343",
+      "path": "datasets/uf850_FX851005F54B07/1kg/static_s1_20poses/static_s1_20poses_20261130_101343",
+      "frame_count": 14859,
+      "actual_hz_median": 248.32381425378694,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "0d496de54bfc4b6e552ac87e6e918695aa2af577db5fa49fe6e8e833905d1149",
+      "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+      "files": {
+        "manifest.json": {
+          "sha256": "88ab3efbcdfe441811f4d7ed16be3c67af58c0aa56f5477fe5ada9172297bb28",
+          "size_bytes": 3322
+        },
+        "raw_timeseries.npz": {
+          "sha256": "b896da1dd437e12a6bd79faa1d7f3f50576c95ffd0f8352b3d80716558932d89",
+          "size_bytes": 1256984
+        },
+        "summary.json": {
+          "sha256": "3219f0ab307992ce6b740a80f173491fc04cd27b01248789fbdfbba7091a38fe",
+          "size_bytes": 27539
+        }
+      },
+      "payload_id": "1kg"
+    },
+    {
+      "robot_name": "uf850",
+      "robot_key": "uf850",
+      "serial_number": "FX851005F54B07",
+      "dof": 6,
+      "regime": "static_s2_grid",
+      "speed_tier": "static_le40deg",
+      "run_id": "static_s2_grid_20261130_101836",
+      "path": "datasets/uf850_FX851005F54B07/1kg/static_s2_grid/static_s2_grid_20261130_101836",
+      "frame_count": 22289,
+      "actual_hz_median": 248.32381425378694,
+      "storage_format": "npz",
+      "qa_status": "PASS",
+      "program_sha256": "056f1adc8d5a45c565169f6fe65be017f13a2fedbcaf1bde86e6417cf9755c03",
+      "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+      "files": {
+        "manifest.json": {
+          "sha256": "d5adb9207b9e0f9c354f95b56b3319121e6285f536efebd20f7152cf217ddec2",
+          "size_bytes": 3227
+        },
+        "raw_timeseries.npz": {
+          "sha256": "ad1aaebf2e469a09269f6a976265b071f52e105d141684f95e23317d96bc3bd2",
+          "size_bytes": 1688239
+        },
+        "summary.json": {
+          "sha256": "c3443dcd846a55d28640a449adedabc337b50918675e5069f47305061d82c331",
+          "size_bytes": 40755
+        }
+      },
+      "payload_id": "1kg"
     },
     {
       "robot_name": "xarm5",
