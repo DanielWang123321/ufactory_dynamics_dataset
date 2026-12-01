@@ -65,6 +65,7 @@ class RobotConfig:
     min_floor_distance_m: float
     min_link_z_m: float
     max_tcp_speed_m_s: float = 0.85
+    d2_same_spatial_path: bool = False
 
     @property
     def preflight_xml(self) -> Path:
@@ -112,6 +113,7 @@ def _parse_robot_entry(name: str, raw: dict[str, Any]) -> RobotConfig:
         min_floor_distance_m=float(raw["min_floor_distance_m"]),
         min_link_z_m=float(raw["min_link_z_m"]),
         max_tcp_speed_m_s=float(raw.get("max_tcp_speed_m_s", 0.85)),
+        d2_same_spatial_path=bool(raw.get("d2_same_spatial_path", False)),
     )
 
 

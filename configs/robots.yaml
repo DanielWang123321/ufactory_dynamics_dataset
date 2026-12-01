@@ -28,10 +28,10 @@ robots:
         max_vel_deg_s: 50.0
         max_acc_rad_s2: 2.5
       high:
-        max_vel_deg_s: 90.0
+        max_vel_deg_s: 160.0
         max_acc_rad_s2: 4.5
     jerk_limit_rad_s3: 18.0
-    max_tcp_speed_m_s: 0.85
+    max_tcp_speed_m_s: 1.2
     min_self_distance_m: 0.005
     min_floor_distance_m: 0.05
     min_link_z_m: 0.05
@@ -65,20 +65,20 @@ robots:
         max_vel_deg_s: 50.0
         max_acc_rad_s2: 2.5
       high:
-        max_vel_deg_s: 90.0
+        max_vel_deg_s: 160.0
         max_acc_rad_s2: 4.5
     jerk_limit_rad_s3: 18.0
-    max_tcp_speed_m_s: 0.85
+    max_tcp_speed_m_s: 1.2
     min_self_distance_m: 0.005
     min_floor_distance_m: 0.05
     min_link_z_m: 0.05
   xarm7:
     dof: 7
     variant_key: xarm7_1305
-    default_ip: 192.168.1.54
-    expected_sn: XS130502F56A0C
-    calibration_file: calibrations/xarm7_kinematics_F56A0C.yaml
-    calibration_sha256: 83617b75f550f431c4f54cead38bae80592b68202c1f04ca73ab377d127d8ab9
+    default_ip: 192.168.1.37
+    expected_sn: XS130510D43A04
+    calibration_file: calibrations/xarm7_kinematics_D43A04.yaml
+    calibration_sha256: d47fa48dc4b435ba8ebdcdb42653d23187d77db5df87166f12303cd3dbe09209
     calibration_mode: port502
     effort_limits_nm:
     - 179.4445
@@ -104,10 +104,10 @@ robots:
         max_vel_deg_s: 50.0
         max_acc_rad_s2: 2.5
       high:
-        max_vel_deg_s: 90.0
+        max_vel_deg_s: 160.0
         max_acc_rad_s2: 4.5
     jerk_limit_rad_s3: 18.0
-    max_tcp_speed_m_s: 0.85
+    max_tcp_speed_m_s: 1.2
     min_self_distance_m: 0.005
     min_floor_distance_m: 0.05
     min_link_z_m: 0.05
@@ -178,10 +178,11 @@ robots:
         max_vel_deg_s: 50.0
         max_acc_rad_s2: 2.5
       high:
-        max_vel_deg_s: 75.0
+        max_vel_deg_s: 160.0
         max_acc_rad_s2: 3.5
     jerk_limit_rad_s3: 18.0
-    max_tcp_speed_m_s: 0.85
+    max_tcp_speed_m_s: 1.2
+    d2_same_spatial_path: true
     min_self_distance_m: 0.005
     min_floor_distance_m: 0.05
     min_link_z_m: 0.05

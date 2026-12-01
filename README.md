@@ -4,7 +4,7 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-Real-robot kinematic calibrations and ~`248.5 Hz` joint dynamics benchmark dataset across all five UFACTORY robotic arms (`lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850`) under bare-flange (`0kg`) and direct-flange payload configurations (`1kg / 3kg`, extensible to `0.5kg`), plus a ~`198.4 Hz` 6-axis Force/Torque (`AI1500`) multi-payload reference suite on `xarm6`. The repository currently contains **100 joint-dynamics runs** (`datasets/`, `50` bare-flange `0kg` + `10` each for `xarm5 1kg/3kg`, `xarm6 1kg/3kg`, `uf850 1kg`, `1,225,356` frames, ~`379 MB`) and **9 F/T multi-payload runs** (`datasets_ft/`, `0kg / 1kg / 3kg`, `71,270` frames, ~`71 MB`), stored in the simulator-agnostic **Dataset Schema v1.0** for inertial/friction identification, payload and F/T gravity/wrench validation, and sim-to-real benchmarking (e.g., `ufactory_mujoco`, `ufactory_genesis`, Pinocchio, Isaac Lab, or Drake).
+Real-robot kinematic calibrations and ~`248.5 Hz` joint dynamics benchmark dataset across all five UFACTORY robotic arms (`lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850`) under bare-flange (`0kg`) and direct-flange payload configurations (`1kg / 3kg`, extensible to `0.5kg`), plus a ~`198.4 Hz` 6-axis Force/Torque (`AI1500`) multi-payload reference suite on `xarm6`. The repository currently contains **111 joint-dynamics runs** (`datasets/`, `50` bare-flange `0kg` + full `1kg/3kg` suites on `xarm5`, `xarm6`, `uf850` + `xarm7 1kg S1`, `1,390,299` frames, ~`405 MB`) and **9 F/T multi-payload runs** (`datasets_ft/`, `0kg / 1kg / 3kg`, `71,270` frames, ~`71 MB`), stored in the simulator-agnostic **Dataset Schema v1.0** for inertial/friction identification, payload and F/T gravity/wrench validation, and sim-to-real benchmarking (e.g., `ufactory_mujoco`, `ufactory_genesis`, Pinocchio, Isaac Lab, or Drake).
 
 ---
 
@@ -107,7 +107,7 @@ Direct-flange payload runs bolt cylindrical steel weights directly onto the bare
 | --- | --- | --- | --- | --- |
 | `0kg` | Bare flange (no payload) | `[0.0, 0.0, 0.0]` | `[0, 0, 0]` | `lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850` (10 runs each) |
 | `1kg` | `1.000 kg` steel cylinder (`h=26 mm, d=80 mm`, ref `~0.970 kg`) | `[0.0, 0.0, 13.0]` | `[4.5633e-4, 4.5633e-4, 8.0000e-4]` | `xarm6` (10 runs, `20.6 MB`, `m_est=1.0038 kg`), `xarm5` (10 runs, `16.5 MB`, `m_est=1.0021 kg`), `uf850` (10 runs, `20.6 MB`, `m_est=1.0035 kg`) |
-| `3kg` | `3.000 kg` steel cylinder (`h=42 mm, d=110 mm`, ref `~3.027 kg`) | `[0.0, 0.0, 21.0]` | `[2.7098e-3, 2.7098e-3, 4.5375e-3]` | `xarm6` (10 runs, `20.6 MB`), `xarm5` (10 runs, `16.6 MB`, `m_est=3.0065 kg`); `xarm7/uf850` preflight-verified (pending hardware swap) |
+| `3kg` | `3.000 kg` steel cylinder (`h=42 mm, d=110 mm`, ref `~3.027 kg`) | `[0.0, 0.0, 21.0]` | `[2.7098e-3, 2.7098e-3, 4.5375e-3]` | `xarm6` (10 runs, `20.6 MB`), `xarm5` (10 runs, `16.6 MB`, `m_est=3.0065 kg`), `uf850` (10 runs, `24.1 MB`, `m_est=3.0077 kg`, Plan B same-path `D2`); `xarm7` pending corridor capture |
 
 ### 6-Axis Force/Torque (`AI1500`) Multi-Payload Suite (`datasets_ft/`, 9 Runs)
 
@@ -123,7 +123,7 @@ Captured on `xarm6` (`SN=XI130505L56A01`, `v2.8.2`) with a UFACTORY `AI1500` 6-a
 
 ## 4. Dataset Format (Schema v1.0)
 
-The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs all 100 joint-dynamics runs (`0kg` bare-flange + direct-flange payloads, each tagged with `payload_id`), and [`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) catalogs all 9 F/T multi-payload runs (relative paths, frame counts, measured sampling rates, and SHA-256 checksums). Each run directory (`datasets/<robot>_<SN>/<payload_id>/<regime>/<run_id>/` or `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`) contains:
+The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs all 111 joint-dynamics runs (`0kg` bare-flange + direct-flange payloads, each tagged with `payload_id`), and [`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) catalogs all 9 F/T multi-payload runs (relative paths, frame counts, measured sampling rates, and SHA-256 checksums). Each run directory (`datasets/<robot>_<SN>/<payload_id>/<regime>/<run_id>/` or `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`) contains:
 
 - **`manifest.json`**: Run metadata (`robot_key`, `dof`, `serial_number`, `firmware`, `calibration_path` + `calibration_sha256`, `controller_config`, start/end joint motor temperatures `thermal_snapshot`, `sampling_stats`, `firmware_notes`, `qa_status`).
 - **`summary.json`**: Per-`segment_id` statistics and trajectory-specific validation metrics.

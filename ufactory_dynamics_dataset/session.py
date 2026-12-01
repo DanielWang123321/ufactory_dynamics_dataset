@@ -874,6 +874,7 @@ def run_payload_acquisition_pipeline(
     dry_run: bool = False,
     require_tier_progression: bool = True,
     write_csv: bool = False,
+    rebuild_index: bool = True,
 ) -> dict[str, Any]:
     """Execute collision- and torque-checked 250 Hz direct-flange payload acquisition."""
     if payload_spec.mount_mode != "direct_flange":
@@ -1011,7 +1012,7 @@ def run_payload_acquisition_pipeline(
             payload_config=payload_spec.to_manifest_dict(),
             payload_spec=payload_spec,
         )
-        if qa_passed:
+        if qa_passed and rebuild_index:
             build_datasets_index(DATASETS_ROOT)
         err_f, warn_f, st_f = read_err_warn_state(arm)
         return {

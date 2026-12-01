@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.0",
+  "robot_key": "uf850",
+  "robot_name": "uf850",
+  "dof": 6,
+  "serial_number": "FX851005F54B07",
+  "firmware": "6,12,FX8510,AC8520,v2.8.100",
+  "sdk_version": "1.18.4",
+  "calibration_path": "calibrations/uf850_kinematics_F54B07.yaml",
+  "calibration_sha256": "ca20f17e25a533ef4faf91c3de50ec26d9f574c36bdb4602585fe2df7fa40c22",
+  "controller_config": {
+    "tcp_load": [
+      3.0,
+      [
+        0.0,
+        0.0,
+        21.0
+      ]
+    ],
+    "tcp_offset": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "gravity_direction": [
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "report_tau_or_i": 0,
+    "is_simulation_robot": false
+  },
+  "thermal_snapshot": {
+    "temp_start_c": [
+      30.0,
+      31.0,
+      36.0,
+      37.0,
+      36.0,
+      34.0
+    ],
+    "temp_end_c": [
+      30.0,
+      31.0,
+      37.0,
+      37.0,
+      36.0,
+      34.0
+    ]
+  },
+  "regime": "dynamic_d2_fourier",
+  "run_id": "low_20261201_030905",
+  "speed_tier": "low",
+  "recipe_path": "configs/robots.yaml",
+  "program_sha256": "d30026149d6aa63cee5e032508658df9ffaaef3ab8f4b574e4c225e93e753ded",
+  "sampling_stats": {
+    "packet_bytes": 804,
+    "target_hz": 250,
+    "frame_count": 15729,
+    "actual_hz_median": 248.20054604120128,
+    "dt_us_p99": 5999.0,
+    "dt_us_max": 6277,
+    "dt_le_6500us_frac": 1.0,
+    "drop_count": 0,
+    "storage_format": "npz"
+  },
+  "firmware_notes": {
+    "probed": true,
+    "probed_robot": "xarm6",
+    "probed_sn": "XI130505L56A01",
+    "firmware": "6,6,XI1305,AC1310,v2.8.2",
+    "mode0_target_qd_max_abs": 0.2618428170681,
+    "mode0_target_qdd_max_abs": 1.0003316402435303,
+    "mode1_target_qd_max_abs": 0.2275390923023224,
+    "mode1_target_qdd_max_abs": 17.433517456054688,
+    "actual_qd_lag_vs_zero_phase_ms": 28.182,
+    "actual_qdd_lag_vs_zero_phase_ms": 40.26,
+    "j2_tau_vs_current_slope_nm_per_a": -0.6789957350651094,
+    "j2_tau_vs_current_intercept_nm": -6.694130005909945,
+    "j2_tau_vs_current_r2": 0.08109975645863886,
+    "home_err_rad": 0.0
+  },
+  "qa_status": "PASS",
+  "qa_checks": {
+    "stream_finite": true,
+    "stream_monotonic": true,
+    "hz_median_ge_200": true,
+    "dt_le_6500us_frac": 1.0,
+    "dt_us_max": 6277,
+    "no_stop_state": true,
+    "controller_target_tracking_ok": true,
+    "host_cmd_tracking_ok": true,
+    "fourier_cycle_repeatability_lt_0.005rad": true
+  },
+  "created_at_utc": "2026-12-01T03:09:05.761396+00:00",
+  "git_sha": "818ddb5",
+  "payload_config": {
+    "mount_mode": "direct_flange",
+    "payload_id": "3kg",
+    "description": "Direct flange screw-mounted 3.0 kg steel cylinder (h=42mm, d=110mm, geometric center CoM)",
+    "nominal_mass_kg": 3.0,
+    "payload_height_m": 0.042,
+    "payload_diameter_m": 0.11,
+    "com_flange_mm": [
+      0.0,
+      0.0,
+      21.0
+    ],
+    "total_flange_mass_kg": 3.0,
+    "total_flange_com_mm": [
+      0.0,
+      0.0,
+      21.0
+    ],
+    "radial_pad_m": 0.005,
+    "axial_pad_m": 0.005,
+    "min_self_distance_m": 0.015,
+    "min_floor_distance_m": 0.06,
+    "park_q_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "target_hz": 250,
+    "servo_dt_s": 0.004,
+    "measured_mass_ref_kg": 3.027,
+    "diaginertia_kg_m2": [
+      0.00270975,
+      0.00270975,
+      0.0045375
+    ]
+  }
+}

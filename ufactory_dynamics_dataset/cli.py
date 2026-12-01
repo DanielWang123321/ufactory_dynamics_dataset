@@ -480,6 +480,11 @@ def cli_collect_payload(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-tier-check", action="store_true")
     parser.add_argument("--csv", action="store_true", help="also emit raw_timeseries.csv when below 9.5 MB")
+    parser.add_argument(
+        "--no-index",
+        action="store_true",
+        help="skip rebuilding datasets/INDEX.json after each run (for parallel multi-arm acquisition)",
+    )
     args = parser.parse_args(argv)
 
     cfg = load_robot_config(args.robot)
@@ -523,6 +528,7 @@ def cli_collect_payload(argv: Sequence[str] | None = None) -> int:
             dry_run=args.dry_run,
             require_tier_progression=not args.skip_tier_check,
             write_csv=args.csv,
+            rebuild_index=not args.no_index,
         )
         reports.append(rep)
         if not args.dry_run and not rep.get("qa_passed"):

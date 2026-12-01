@@ -133,19 +133,22 @@ def test_direct_payload_3d_preflight_shared_trajectories_and_xarm7_s2_avoidance(
         )
         d1_hi = build_d1_plan(cfg, calib, speed_tier="high", tool_envelope=worst)
         d2_hi = build_d2_plan(cfg, calib, speed_tier="high", tool_envelope=worst)
-        if rname in ("xarm5", "xarm6"):
-            assert d1_hi.program_sha256 == build_d1_plan(cfg, calib, speed_tier="high").program_sha256
-            assert d2_hi.program_sha256 == build_d2_plan(cfg, calib, speed_tier="high").program_sha256
-        else:
-            # xarm7 & uf850 automatically scale D1/D2 high so extended 3kg tip stays <= max_tcp_speed_m_s
-            assert (
-                d1_hi.program_sha256
-                == build_d1_plan(cfg, calib, speed_tier="high", tool_envelope=worst).program_sha256
-            )
-            assert (
-                d2_hi.program_sha256
-                == build_d2_plan(cfg, calib, speed_tier="high", tool_envelope=worst).program_sha256
-            )
+        assert d1_hi.program_sha256 == build_d1_plan(cfg, calib, speed_tier="high").program_sha256
+        assert d2_hi.program_sha256 == build_d2_plan(cfg, calib, speed_tier="high").program_sha256
+
+        if cfg.d2_same_spatial_path:
+            d2_lo = build_d2_plan(cfg, calib, speed_tier="low", tool_envelope=worst)
+            d2_md = build_d2_plan(cfg, calib, speed_tier="med", tool_envelope=worst)
+            assert d2_lo.program_sha256 == build_d2_plan(cfg, calib, speed_tier="low").program_sha256
+            assert d2_md.program_sha256 == build_d2_plan(cfg, calib, speed_tier="med").program_sha256
+            assert d2_lo.fourier is not None and d2_md.fourier is not None and d2_hi.fourier is not None
+            assert d2_lo.fourier.period_s > d2_md.fourier.period_s > d2_hi.fourier.period_s
+            for s in np.linspace(0.0, 1.0, 40, endpoint=False):
+                qh = d2_hi.evaluate(float(s * d2_hi.fourier.period_s))[0]
+                ql = d2_lo.evaluate(float(s * d2_lo.fourier.period_s))[0]
+                qm = d2_md.evaluate(float(s * d2_md.fourier.period_s))[0]
+                assert np.allclose(ql, qh, atol=1e-9)
+                assert np.allclose(qm, qh, atol=1e-9)
 
         for pid in ("1kg", "3kg"):
             spec = load_direct_payload_spec(pid, cfg.name)

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import csv
+import fcntl
 import hashlib
 import json
+import os
+import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -545,10 +548,21 @@ def _resolve_manifest_payload_id(manifest: DatasetManifest) -> str | None:
 
 
 def build_datasets_index(datasets_root: Path | None = None) -> dict[str, Any]:
-    """Validate all QA-PASS datasets under ``datasets_root`` and write ``INDEX.json``."""
+    """Validate all QA-PASS datasets under ``datasets_root`` and atomically write ``INDEX.json``."""
     root = Path(datasets_root) if datasets_root is not None else DATASETS_ROOT
     root.mkdir(parents=True, exist_ok=True)
     root_resolved = root.resolve()
+    lock_key = hashlib.sha256(str(root_resolved).encode("utf-8")).hexdigest()[:16]
+    lock_path = Path(tempfile.gettempdir()) / f"ufactory_dynamics_index_{lock_key}.lock"
+    with lock_path.open("a+", encoding="utf-8") as lock_fh:
+        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+        try:
+            return _build_datasets_index_locked(root, root_resolved)
+        finally:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+
+
+def _build_datasets_index_locked(root: Path, root_resolved: Path) -> dict[str, Any]:
     repo_resolved = REPO_ROOT.resolve()
     anchor = repo_resolved if root_resolved.is_relative_to(repo_resolved) else root_resolved.parent
 
@@ -630,7 +644,12 @@ def build_datasets_index(datasets_root: Path | None = None) -> dict[str, Any]:
         "runs": runs_list,
     }
     assert_no_forbidden_keys(index_payload, context="index")
-    (root / "INDEX.json").write_text(
-        json.dumps(index_payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-    )
+    payload_text = json.dumps(index_payload, indent=2, allow_nan=False) + "\n"
+    tmp_path = root / f".INDEX.json.{os.getpid()}.tmp"
+    try:
+        tmp_path.write_text(payload_text, encoding="utf-8")
+        os.replace(tmp_path, root / "INDEX.json")
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
     return index_payload

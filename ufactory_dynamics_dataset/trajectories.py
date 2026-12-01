@@ -766,6 +766,71 @@ def _synthesize_d2_fourier_plan(
     )
 
 
+def _time_scale_fourier_plan(
+    cfg: RobotConfig,
+    env: ArmKinematicEnv,
+    high_plan: DynamicTrajectoryPlan,
+    *,
+    speed_tier: str,
+    recipe_path: str,
+) -> DynamicTrajectoryPlan:
+    """Time-scale a reference ``high`` Fourier curve so ``low/med/high`` share the exact 3D path."""
+    fc_h = high_plan.fourier
+    if fc_h is None:
+        raise ValueError("expected Fourier plan for time scaling")
+    tier = cfg.speed_tiers[speed_tier]
+    tier_tcp_cap = {"low": 0.62, "med": 0.82, "high": 1.00}.get(speed_tier, 1.0) * cfg.max_tcp_speed_m_s
+
+    dt_s = float(high_plan.dt_s)
+    n_one = max(2, int(round(fc_h.period_s / dt_s)))
+    times_one = np.linspace(0.0, fc_h.period_s, n_one, endpoint=False)
+    q_1, qd_1, qdd_1, qddd_1 = _eval_fourier_arrays(fc_h.center_q, fc_h.a, fc_h.b, fc_h.period_s, times_one)
+    v_j_max = float(np.max(np.abs(qd_1)))
+    a_j_max = float(np.max(np.abs(qdd_1)))
+    j_max = float(np.max(np.abs(qddd_1)))
+    v_tcp_max = env.max_tcp_speed(q_1, qd_1)
+
+    lam = max(
+        1.0,
+        v_j_max / max(tier.max_vel_rad_s, 1e-6),
+        math.sqrt(a_j_max / max(tier.max_acc_rad_s2, 1e-6)),
+        (j_max / max(cfg.jerk_limit_rad_s3, 1e-6)) ** (1.0 / 3.0),
+        v_tcp_max / max(tier_tcp_cap, 1e-6),
+    )
+    new_period = round(math.ceil((fc_h.period_s * lam) / 0.2) * 0.2, 6)
+    actual_lam = new_period / fc_h.period_s
+    a_scaled = fc_h.a / actual_lam
+    b_scaled = fc_h.b / actual_lam
+    fc = FourierCoeffs(
+        center_q=fc_h.center_q.copy(),
+        period_s=new_period,
+        a=a_scaled,
+        b=b_scaled,
+        cycles=int(fc_h.cycles),
+    )
+    spec = {
+        "regime": high_plan.regime,
+        "robot": cfg.name,
+        "speed_tier": speed_tier,
+        "period_s": new_period,
+        "cycles": int(fc.cycles),
+        "a": np.round(a_scaled, 8).tolist(),
+        "b": np.round(b_scaled, 8).tolist(),
+    }
+    return DynamicTrajectoryPlan(
+        regime=high_plan.regime,
+        robot=cfg.name,
+        speed_tier=speed_tier,
+        total_duration_s=new_period * int(fc.cycles),
+        dt_s=dt_s,
+        q_start=high_plan.q_start.copy(),
+        q_end=high_plan.q_end.copy(),
+        program_sha256=compute_program_sha256(spec),
+        recipe_path=recipe_path,
+        fourier=fc,
+    )
+
+
 def build_d2_plan(
     cfg: RobotConfig,
     calib: KinematicsCalibration,
@@ -780,6 +845,17 @@ def build_d2_plan(
         env_tool = ArmKinematicEnv(cfg, calib, tool_envelope=tool_envelope)
         if _plan_clears_tool_envelope(cfg, env_tool, bare_plan):
             return bare_plan
+        if cfg.d2_same_spatial_path and speed_tier != "high":
+            high_plan = build_d2_plan(
+                cfg, calib, speed_tier="high", cycles=cycles, tool_envelope=tool_envelope
+            )
+            return _time_scale_fourier_plan(
+                cfg,
+                env_tool,
+                high_plan,
+                speed_tier=speed_tier,
+                recipe_path="configs/payloads.yaml",
+            )
         return _synthesize_d2_fourier_plan(
             cfg,
             calib,
@@ -793,10 +869,20 @@ def build_d2_plan(
             max_excursion_rad=0.48,
             transition_start_q=np.asarray(tool_envelope.park_q_rad, dtype=np.float64),
         )
+    env_bare = ArmKinematicEnv(cfg, calib)
+    if cfg.d2_same_spatial_path and speed_tier != "high":
+        high_plan = build_d2_plan(cfg, calib, speed_tier="high", cycles=cycles, tool_envelope=None)
+        return _time_scale_fourier_plan(
+            cfg,
+            env_bare,
+            high_plan,
+            speed_tier=speed_tier,
+            recipe_path="configs/robots.yaml",
+        )
     return _synthesize_d2_fourier_plan(
         cfg,
         calib,
-        env=ArmKinematicEnv(cfg, calib),
+        env=env_bare,
         regime="dynamic_d2_fourier",
         recipe_path="configs/robots.yaml",
         speed_tier=speed_tier,
