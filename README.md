@@ -4,7 +4,7 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-Real-robot kinematic calibrations and ~`248.5 Hz` joint dynamics benchmark dataset across all five UFACTORY robotic arms (`lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850`) under bare-flange (`0kg`) and direct-flange payload configurations (`1kg / 3kg`, extensible to `0.5kg`), plus a ~`198.4 Hz` 6-axis Force/Torque (`AI1500`) multi-payload reference suite on `xarm6`. The repository currently contains **111 joint-dynamics runs** (`datasets/`, `50` bare-flange `0kg` + full `1kg/3kg` suites on `xarm5`, `xarm6`, `uf850` + `xarm7 1kg S1`, `1,390,299` frames, ~`405 MB`) and **9 F/T multi-payload runs** (`datasets_ft/`, `0kg / 1kg / 3kg`, `71,270` frames, ~`71 MB`), stored in the simulator-agnostic **Dataset Schema v1.0** for inertial/friction identification, payload and F/T gravity/wrench validation, and sim-to-real benchmarking (e.g., `ufactory_mujoco`, `ufactory_genesis`, Pinocchio, Isaac Lab, or Drake).
+Real-robot kinematic calibrations and ~`248.5 Hz` joint dynamics benchmark dataset across all five UFACTORY robotic arms (`lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850`) under bare-flange (`0kg`) and direct-flange payload configurations (`1kg / 3kg`, extensible to `0.5kg`), plus a ~`198.4 Hz` 6-axis Force/Torque (`AI1500`) multi-payload reference suite on `xarm6`. The repository currently contains **130 joint-dynamics runs** (`datasets/`, full `0kg / 1kg / 3kg` suites on `xarm5`, `xarm6`, `xarm7`, `uf850` plus bare-flange `0kg` on `lite6`, `2,012,955` frames, ~`516 MB`) and **9 F/T multi-payload runs** (`datasets_ft/`, `0kg / 1kg / 3kg`, `71,270` frames, ~`71 MB`), stored in the simulator-agnostic **Dataset Schema v1.0** for inertial/friction identification, payload and F/T gravity/wrench validation, and sim-to-real benchmarking (e.g., `ufactory_mujoco`, `ufactory_genesis`, Pinocchio, Isaac Lab, or Drake).
 
 ---
 
@@ -79,7 +79,7 @@ All runs under `datasets/` are organized by payload tier (`datasets/<robot>_<SN>
 | `lite6` | 6 | `lite6` | `LI100609241B56` | `v2.8.2` | [`calibrations/lite6_kinematics_241B56.yaml`](calibrations/lite6_kinematics_241B56.yaml) | Exported controller kinematic calibration; 18-bit wrist encoders (`DL1000`) |
 | `xarm5` | 5 | `xarm5_1305` | `XF130505D43A02` | `v2.8.2` | [`calibrations/xarm5_kinematics_D43A02.yaml`](calibrations/xarm5_kinematics_D43A02.yaml) | POE screw-axis kinematic calibration (avoids `J2/J3/J4` parallel-axis DH singularity) |
 | `xarm6` | 6 | `xarm6_1305` | `XI130505L56A01` | `v2.8.2` | [`calibrations/xarm6_kinematics_L56A01.yaml`](calibrations/xarm6_kinematics_L56A01.yaml) | Exported controller kinematic calibration (also used for the `AI1500` F/T multi-payload suite) |
-| `xarm7` | 7 | `xarm7_1305` | `XS130502F56A0C` | `v2.8.2` | [`calibrations/xarm7_kinematics_F56A0C.yaml`](calibrations/xarm7_kinematics_F56A0C.yaml) | Exported controller kinematic calibration; 7-DOF redundant motion covering non-zero `J3` |
+| `xarm7` | 7 | `xarm7_1305` | `XS130510D43A04` | `v2.8.2` | [`calibrations/xarm7_kinematics_D43A04.yaml`](calibrations/xarm7_kinematics_D43A04.yaml) | Exported controller kinematic calibration; `open_above_table` wide-stroke 7-DOF profile and time-scaled same-spatial-path `D2` |
 | `uf850` | 6 | `uf850` | `FX851005F54B07` | `v2.8.100` | [`calibrations/uf850_kinematics_F54B07.yaml`](calibrations/uf850_kinematics_F54B07.yaml) | Exported controller kinematic calibration; retains factory rotational `tcp_offset=[0, 0, 0, 3.141593, -0.436332, 0]` |
 
 ---
@@ -99,15 +99,19 @@ $$\tau = \left(M(q) + \mathrm{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} +
 | `D1` | `dynamic_d1_ptp` | 3 (`low`/`med`/`high`) | `Mode 1` (`250 Hz` `set_servo_angle_j`), quintic polynomial PTP sweeps with zero boundary $\dot{q}=\ddot{q}=0$ (speed tiers in [`configs/robots.yaml`](configs/robots.yaml)) | `'d1_seg{0..4}'` & `'d1_seg{0..4}_hold'` | Transient inertial torque $(M(q)+\mathrm{diag}(I_a))\ddot{q}$ & viscous damping |
 | `D2` | `dynamic_d2_fourier` | 3 (`low`/`med`/`high`) | `Mode 1` (`250 Hz` `set_servo_angle_j`), zero-boundary 5-harmonic finite Fourier excitation (3 continuous `10 s` cycles) | `'cycle_0'`–`'cycle_2'` | Mass matrix $M(q)$, rotor reflected inertia $I_a$, Coriolis/centrifugal $C(q,\dot{q})\dot{q}$ & linear damping |
 
+Enhanced trajectory profiles configured in [`configs/robots.yaml`](configs/robots.yaml):
+- **`xarm7` (`trajectory_profile: open_above_table`, `d2_same_spatial_path: true`)**: structured 6-layer `S2` (30 poses), wide-stroke 4-speed `Q1` (`2/5/15/35 °/s`, 28 pairs), load-dependent friction decoupling + coupled sweeps `Q2` (`J4`/`J2`/`J6` high/low gravity pairs + `2/5/15/30 °/s` 7-axis coupled sweeps, 16 pairs), and time-scaled same-spatial-path `D2` (`T = 44.0 / 22.0 / 10.0 s` per cycle).
+- **`uf850` (`d2_same_spatial_path: true`)**: time-scaled same-spatial-path `D2` (`T = 21.2 / 10.6 / 10.0 s` per cycle).
+
 ### Direct-Flange Payload Configurations (`configs/payloads.yaml`)
 
 Direct-flange payload runs bolt cylindrical steel weights directly onto the bare ISO tool flange (no `AI1500` F/T sensor, preserving the full ~`248.5 Hz` stream) and verify 3D cylinder collision clearance (`+5 mm` radial/axial padding) and rigid-body RNE torque utilization (`<= 85%`) offline before execution (`lite6`, rated `0.6 kg`, is excluded from `1kg / 3kg`):
 
 | Payload ID | Cylinder Geometry | Flange CoM (`mm`) | Analytical Principal Inertia $[I_{xx}, I_{yy}, I_{zz}]$ ($\mathrm{kg\cdot m^2}$) | Currently Captured Units (`datasets/INDEX.json`) |
 | --- | --- | --- | --- | --- |
-| `0kg` | Bare flange (no payload) | `[0.0, 0.0, 0.0]` | `[0, 0, 0]` | `lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850` (10 runs each) |
-| `1kg` | `1.000 kg` steel cylinder (`h=26 mm, d=80 mm`, ref `~0.970 kg`) | `[0.0, 0.0, 13.0]` | `[4.5633e-4, 4.5633e-4, 8.0000e-4]` | `xarm6` (10 runs, `20.6 MB`, `m_est=1.0038 kg`), `xarm5` (10 runs, `16.5 MB`, `m_est=1.0021 kg`), `uf850` (10 runs, `20.6 MB`, `m_est=1.0035 kg`) |
-| `3kg` | `3.000 kg` steel cylinder (`h=42 mm, d=110 mm`, ref `~3.027 kg`) | `[0.0, 0.0, 21.0]` | `[2.7098e-3, 2.7098e-3, 4.5375e-3]` | `xarm6` (10 runs, `20.6 MB`), `xarm5` (10 runs, `16.6 MB`, `m_est=3.0065 kg`), `uf850` (10 runs, `24.1 MB`, `m_est=3.0077 kg`, Plan B same-path `D2`); `xarm7` pending corridor capture |
+| `0kg` | Bare flange (no payload) | `[0.0, 0.0, 0.0]` | `[0, 0, 0]` | `lite6`, `xarm5`, `xarm6`, `xarm7` (10 runs, `70.2 MB`, `open_above_table`), `uf850` (10 runs each) |
+| `1kg` | `1.000 kg` steel cylinder (`h=26 mm, d=80 mm`, ref `~0.970 kg`) | `[0.0, 0.0, 13.0]` | `[4.5633e-4, 4.5633e-4, 8.0000e-4]` | `xarm6` (10 runs, `20.6 MB`, `m_est=1.0038 kg`), `xarm5` (10 runs, `16.5 MB`, `m_est=1.0021 kg`), `uf850` (10 runs, `20.6 MB`, `m_est=1.0035 kg`), `xarm7` (10 runs, `50.4 MB`, `m_est=1.0481 kg`) |
+| `3kg` | `3.000 kg` steel cylinder (`h=42 mm, d=110 mm`, ref `~3.027 kg`) | `[0.0, 0.0, 21.0]` | `[2.7098e-3, 2.7098e-3, 4.5375e-3]` | `xarm6` (10 runs, `20.6 MB`), `xarm5` (10 runs, `16.6 MB`, `m_est=3.0065 kg`), `uf850` (10 runs, `24.1 MB`, `m_est=3.0077 kg`, same-path `D2`), `xarm7` (10 runs, `51.3 MB`, `m_est=3.1493 kg`) |
 
 ### 6-Axis Force/Torque (`AI1500`) Multi-Payload Suite (`datasets_ft/`, 9 Runs)
 
@@ -123,11 +127,11 @@ Captured on `xarm6` (`SN=XI130505L56A01`, `v2.8.2`) with a UFACTORY `AI1500` 6-a
 
 ## 4. Dataset Format (Schema v1.0)
 
-The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs all 111 joint-dynamics runs (`0kg` bare-flange + direct-flange payloads, each tagged with `payload_id`), and [`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) catalogs all 9 F/T multi-payload runs (relative paths, frame counts, measured sampling rates, and SHA-256 checksums). Each run directory (`datasets/<robot>_<SN>/<payload_id>/<regime>/<run_id>/` or `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`) contains:
+The global index [`datasets/INDEX.json`](datasets/INDEX.json) catalogs all 130 joint-dynamics runs (`0kg` bare-flange + direct-flange payloads, each tagged with `payload_id`), and [`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) catalogs all 9 F/T multi-payload runs (relative paths, frame counts, measured sampling rates, and SHA-256 checksums). Each run directory (`datasets/<robot>_<SN>/<payload_id>/<regime>/<run_id>/` or `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`) contains:
 
 - **`manifest.json`**: Run metadata (`robot_key`, `dof`, `serial_number`, `firmware`, `calibration_path` + `calibration_sha256`, `controller_config`, start/end joint motor temperatures `thermal_snapshot`, `sampling_stats`, `firmware_notes`, `qa_status`).
 - **`summary.json`**: Per-`segment_id` statistics and trajectory-specific validation metrics.
-- **`raw_timeseries.csv` and/or `raw_timeseries.npz`**: Frame-by-frame TCP `30000` real-time stream data plus offline zero-phase filtered derivatives. Long sequences estimated to exceed `9.5 MB` as CSV are stored as compressed `raw_timeseries.npz` with identical column keys so every file remains `< 10 MB`.
+- **`raw_timeseries.csv` and/or `raw_timeseries.npz`**: Frame-by-frame TCP `30000` real-time stream data plus offline zero-phase filtered derivatives. Long sequences estimated to exceed `9.5 MB` as CSV are stored as compressed `raw_timeseries.npz` with identical column keys so every file remains `< 15 MB`.
 
 ### Time-Series Columns (SI Units, `i = 1..dof`)
 
@@ -169,7 +173,7 @@ ufactory_dynamics_dataset/
 ├── README.md                       # English documentation (Dataset Schema v1.0 & usage guide)
 ├── README_ZH.md                    # Simplified Chinese documentation
 ├── pyproject.toml                  # Python package metadata and CLI entry points
-├── datasets/                       # 60 validated 250 Hz runs (<robot>_<SN>/<payload_id>/...) and INDEX.json
+├── datasets/                       # 130 validated 250 Hz runs (<robot>_<SN>/<payload_id>/...) and INDEX.json
 ├── datasets_ft/                    # 9 validated 200 Hz AI1500 F/T runs (xarm6, 0/1/3 kg) and INDEX.json
 ├── calibrations/                   # Per-unit kinematic calibration YAMLs (Schema v1)
 ├── configs/                        # Robot safety envelopes, direct & F/T payload configs, S1 poses & firmware notes

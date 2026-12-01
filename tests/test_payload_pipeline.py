@@ -111,16 +111,19 @@ def test_direct_payload_3d_preflight_shared_trajectories_and_xarm7_s2_avoidance(
 
         s2_bare = build_s2_plan(cfg, calib)
         s2_pay = build_s2_plan(cfg, calib, tool_envelope=worst)
+        assert s2_pay.program_sha256 == s2_bare.program_sha256
         if rname == "xarm7":
-            # Bare xarm7 S2 collides with 3kg cylinder and must be deterministically resampled
-            assert s2_pay.program_sha256 != s2_bare.program_sha256
-            assert s2_pay.program_sha256 == build_s2_plan(cfg, calib, tool_envelope=worst).program_sha256
+            assert cfg.trajectory_profile == "open_above_table"
+            assert cfg.d2_same_spatial_path
+            # Standard random FPS bare xarm7 S2 collides with 3kg cylinder and must fail closed
+            std_cfg = replace(cfg, trajectory_profile="standard")
+            s2_std_bare = build_s2_plan(std_cfg, calib)
+            s2_std_pay = build_s2_plan(std_cfg, calib, tool_envelope=worst)
+            assert s2_std_pay.program_sha256 != s2_std_bare.program_sha256
             with pytest.raises(SafetyGateError, match="self_dist"):
                 run_gate1_preflight(
-                    cfg, calib, s2_bare, dt_s=0.02, tool_envelope=worst, rest_pose_q=worst.park_q_rad
+                    std_cfg, calib, s2_std_bare, dt_s=0.02, tool_envelope=worst, rest_pose_q=worst.park_q_rad
                 )
-        else:
-            assert s2_pay.program_sha256 == s2_bare.program_sha256
 
         # Q1/Q2 reuse bare plans verbatim across all 4 arms
         assert (

@@ -271,6 +271,94 @@ def _plan_clears_tool_envelope(
     return env_tool.max_tcp_speed(q_dyn, qd_dyn) <= cfg.max_tcp_speed_m_s + 0.01
 
 
+_XARM7_OPEN_S2_POSES_DEG: tuple[tuple[float, ...], ...] = (
+    # Layer 1: Upright/slightly-back shoulder (J2=-25), sweep elbow J4 (45->100->155) & wrist J6
+    (0.0, -25.0, 0.0, 45.0, 0.0, -50.0, 0.0),
+    (0.0, -25.0, 0.0, 45.0, 0.0, 55.0, 0.0),
+    (0.0, -25.0, 0.0, 100.0, 0.0, 55.0, 0.0),
+    (0.0, -25.0, 0.0, 100.0, 0.0, -55.0, 0.0),
+    (0.0, -25.0, 0.0, 155.0, 0.0, -55.0, 0.0),
+    (0.0, -25.0, 0.0, 155.0, 0.0, 55.0, 0.0),
+    # Layer 2: J3=+55 arm-angle redundancy & J5 wrist roll (+/-70)
+    (0.0, -35.0, 55.0, 140.0, 70.0, 55.0, -45.0),
+    (0.0, -35.0, 55.0, 95.0, 70.0, -55.0, -45.0),
+    (0.0, -35.0, 55.0, 60.0, -70.0, -55.0, 45.0),
+    (0.0, -35.0, 55.0, 100.0, -70.0, 60.0, 45.0),
+    # Layer 3: Deep backward lean (J2=-70, negative J2 gravity moment arm)
+    (0.0, -70.0, 35.0, 85.0, -45.0, 60.0, 0.0),
+    (0.0, -70.0, 0.0, 70.0, 0.0, 65.0, 0.0),
+    (0.0, -70.0, 0.0, 70.0, 0.0, -55.0, 0.0),
+    (0.0, -70.0, 0.0, 125.0, 0.0, -60.0, 0.0),
+    (0.0, -70.0, 0.0, 125.0, 0.0, 65.0, 0.0),
+    (0.0, -70.0, -35.0, 90.0, 45.0, 60.0, 0.0),
+    # Layer 4: Symmetric negative J3=-55 redundancy & J5 roll
+    (0.0, -35.0, -55.0, 60.0, 70.0, 55.0, -45.0),
+    (0.0, -35.0, -55.0, 100.0, 70.0, -55.0, -45.0),
+    (0.0, -35.0, -55.0, 145.0, -70.0, -50.0, 45.0),
+    (0.0, -35.0, -55.0, 105.0, -70.0, 55.0, 45.0),
+    # Layer 5: Forward-tilted shoulder (J2=+20..+55, J4>=95) -> strong positive J2/J4 gravity torque
+    (0.0, 20.0, -35.0, 105.0, -55.0, 55.0, 0.0),
+    (0.0, 45.0, -35.0, 115.0, -55.0, -55.0, 0.0),
+    (0.0, 55.0, 0.0, 120.0, 0.0, -60.0, 0.0),
+    (0.0, 55.0, 0.0, 120.0, 0.0, 60.0, 0.0),
+    (0.0, 55.0, 0.0, 155.0, 0.0, 65.0, 0.0),
+    (0.0, 55.0, 0.0, 155.0, 0.0, -55.0, 0.0),
+    (0.0, 45.0, 35.0, 115.0, 55.0, -55.0, 0.0),
+    (0.0, 25.0, 35.0, 95.0, 55.0, 60.0, 0.0),
+    # Layer 6: J1=+/-60 deg symmetry check (verifies table level / zero gravity tilt)
+    (60.0, -40.0, 0.0, 95.0, 0.0, 50.0, 0.0),
+    (-60.0, -40.0, 0.0, 95.0, 0.0, -50.0, 0.0),
+)
+
+
+def _build_open_above_table_s2_plan(
+    cfg: RobotConfig,
+    env: ArmKinematicEnv,
+    *,
+    count: int,
+    recipe: str,
+    tool_envelope: ToolEnvelopeSpec | None,
+) -> StaticPosePlan:
+    """Build structured 6-layer gravity sweep S2 plan for open-above-table profile."""
+    if cfg.name != "xarm7":
+        raise ValueError(f"open_above_table S2 profile is only defined for xarm7, got {cfg.name!r}")
+    start_q = (
+        np.asarray(tool_envelope.park_q_rad, dtype=np.float64)
+        if tool_envelope is not None
+        else np.zeros(cfg.dof, dtype=np.float64)
+    )
+    raw = _XARM7_OPEN_S2_POSES_DEG[: min(count, len(_XARM7_OPEN_S2_POSES_DEG))]
+    selected = [np.deg2rad(np.asarray(row, dtype=np.float64)) for row in raw]
+    cur = start_q
+    for idx, q in enumerate(selected):
+        if not _transition_safe(env, cur, q, steps=20):
+            raise RuntimeError(f"open_above_table S2 pose {idx} or transition is unsafe for {cfg.name}")
+        cur = q
+    if not _transition_safe(env, cur, start_q, steps=20):
+        raise RuntimeError(f"open_above_table S2 return transition to rest pose is unsafe for {cfg.name}")
+
+    poses = tuple((f"s2_{i:02d}", q) for i, q in enumerate(selected))
+    spec: dict[str, Any] = {
+        "regime": "static_s2_grid",
+        "robot": cfg.name,
+        "profile": "open_above_table",
+        "poses": [[n, np.round(q, 8).tolist()] for n, q in poses],
+    }
+    if tool_envelope is not None:
+        spec["payload_envelope"] = tool_envelope.payload_id
+    return StaticPosePlan(
+        regime="static_s2_grid",
+        robot=cfg.name,
+        poses=poses,
+        move_speed_rad_s=MAX_STATIC_SWEEP_SPEED_RAD_S,
+        move_acc_rad_s2=2.0,
+        hold_wait_s=1.5,
+        sample_duration_s=3.0,
+        program_sha256=compute_program_sha256(spec),
+        recipe_path=recipe,
+    )
+
+
 def build_s2_plan(
     cfg: RobotConfig,
     calib: KinematicsCalibration,
@@ -295,6 +383,11 @@ def build_s2_plan(
         min_self_s2 = max(cfg.min_self_distance_m, 0.0045 if cfg.name == "lite6" else 0.015)
         min_floor_s2 = 0.08
         recipe = "configs/robots.yaml"
+
+    if cfg.trajectory_profile == "open_above_table":
+        return _build_open_above_table_s2_plan(
+            cfg, env, count=count, recipe=recipe, tool_envelope=tool_envelope
+        )
 
     rng = np.random.default_rng(seed + cfg.dof * 31 + sum(ord(c) for c in cfg.name))
     lo = np.maximum(env.q_lo + 0.15, -2.4)
@@ -369,13 +462,88 @@ def build_s2_plan(
     )
 
 
+def _build_open_above_table_q1_plan(
+    cfg: RobotConfig,
+    env: ArmKinematicEnv,
+    *,
+    recipe: str,
+    tool_envelope: ToolEnvelopeSpec | None,
+) -> SweepPlan:
+    """Build wide-stroke single-axis constant-speed sweeps (2, 5, 15, 35 deg/s) for open profile."""
+    if cfg.name != "xarm7":
+        raise ValueError(f"open_above_table Q1 profile is only defined for xarm7, got {cfg.name!r}")
+    center = np.asarray(cfg.center_q_rad, dtype=np.float64)
+    j2_base = np.deg2rad(np.array([0.0, -15.0, 0.0, 120.0, 0.0, 15.0, 0.0], dtype=np.float64))
+    acc_rad = math.radians(60.0)
+
+    # (joint_idx, base_q, list of (speed_deg_s, lo_deg, hi_deg))
+    joint_specs: tuple[tuple[int, np.ndarray, tuple[tuple[float, float, float], ...]], ...] = (
+        (0, center, ((2.0, -6.0, 6.0), (5.0, -15.0, 15.0), (15.0, -75.0, 75.0), (35.0, -135.0, 135.0))),
+        (1, j2_base, ((2.0, -21.0, -9.0), (5.0, -30.0, 0.0), (15.0, -55.0, 45.0), (35.0, -70.0, 60.0))),
+        (2, center, ((2.0, -6.0, 6.0), (5.0, -15.0, 15.0), (15.0, -75.0, 75.0), (35.0, -110.0, 110.0))),
+        (3, center, ((2.0, 89.0, 101.0), (5.0, 80.0, 110.0), (15.0, 45.0, 155.0), (35.0, 40.0, 165.0))),
+        (4, center, ((2.0, -6.0, 6.0), (5.0, -15.0, 15.0), (15.0, -75.0, 75.0), (35.0, -110.0, 110.0))),
+        (5, center, ((2.0, 9.0, 21.0), (5.0, 0.0, 30.0), (15.0, -65.0, 75.0), (35.0, -75.0, 85.0))),
+        (6, center, ((2.0, -6.0, 6.0), (5.0, -15.0, 15.0), (15.0, -75.0, 75.0), (35.0, -135.0, 135.0))),
+    )
+
+    pairs: list[SweepPair] = []
+    for j, base_q, tiers in joint_specs:
+        for speed_deg, lo_deg, hi_deg in tiers:
+            mid = 0.5 * math.radians(lo_deg + hi_deg)
+            half = 0.5 * math.radians(hi_deg - lo_deg)
+            while True:
+                q_lo = base_q.copy()
+                q_hi = base_q.copy()
+                q_lo[j] = mid - half
+                q_hi[j] = mid + half
+                if _transition_safe(env, q_lo, q_hi, steps=24):
+                    break
+                half *= 0.85
+                if half < math.radians(5.0):
+                    raise RuntimeError(
+                        f"cannot find safe open Q1 sweep for {cfg.name} J{j + 1} {speed_deg}deg"
+                    )
+            pairs.append(
+                SweepPair(
+                    name=f"J{j + 1}_{int(speed_deg)}deg",
+                    speed_deg_s=speed_deg,
+                    q_low=q_lo,
+                    q_high=q_hi,
+                    speed_rad_s=math.radians(speed_deg),
+                    acc_rad_s2=acc_rad,
+                )
+            )
+
+    spec: dict[str, Any] = {
+        "regime": "quasistatic_q1",
+        "robot": cfg.name,
+        "profile": "open_above_table",
+        "pairs": [
+            [p.name, p.speed_deg_s, np.round(p.q_low, 8).tolist(), np.round(p.q_high, 8).tolist()]
+            for p in pairs
+        ],
+    }
+    if tool_envelope is not None:
+        spec["payload_envelope"] = tool_envelope.payload_id
+    return SweepPlan(
+        regime="quasistatic_q1",
+        robot=cfg.name,
+        center_q=center,
+        pairs=tuple(pairs),
+        transition_speed_rad_s=MAX_STATIC_SWEEP_SPEED_RAD_S,
+        program_sha256=compute_program_sha256(spec),
+        recipe_path=recipe,
+    )
+
+
 def build_q1_plan(
     cfg: RobotConfig,
     calib: KinematicsCalibration,
     *,
     tool_envelope: ToolEnvelopeSpec | None = None,
 ) -> SweepPlan:
-    """Build Q1 single-axis bidirectional constant-speed sweeps (2, 5, 10 deg/s)."""
+    """Build Q1 single-axis bidirectional constant-speed sweeps."""
     if tool_envelope is not None:
         bare_plan = build_q1_plan(cfg, calib, tool_envelope=None)
         env = ArmKinematicEnv(cfg, calib, tool_envelope=tool_envelope)
@@ -385,6 +553,8 @@ def build_q1_plan(
     else:
         env = ArmKinematicEnv(cfg, calib)
         recipe = "configs/robots.yaml"
+    if cfg.trajectory_profile == "open_above_table":
+        return _build_open_above_table_q1_plan(cfg, env, recipe=recipe, tool_envelope=tool_envelope)
     center = np.asarray(cfg.center_q_rad, dtype=np.float64)
     pairs: list[SweepPair] = []
     acc_rad = math.radians(60.0)
@@ -438,13 +608,117 @@ def build_q1_plan(
     )
 
 
+def _build_open_above_table_q2_plan(
+    cfg: RobotConfig,
+    env: ArmKinematicEnv,
+    *,
+    recipe: str,
+    tool_envelope: ToolEnvelopeSpec | None,
+) -> SweepPlan:
+    """Build high/low gravity-load friction contrast pairs + wide coupled multi-axis Q2 sweeps."""
+    if cfg.name != "xarm7":
+        raise ValueError(f"open_above_table Q2 profile is only defined for xarm7, got {cfg.name!r}")
+    center = np.asarray(cfg.center_q_rad, dtype=np.float64)
+    acc_rad = math.radians(60.0)
+    pairs: list[SweepPair] = []
+
+    # Part 1: High-load vs low-load posture contrast on J4, J2, and J6 to decouple load-dependent friction
+    contrast_specs: tuple[tuple[str, tuple[float, ...], int, float, float, float], ...] = (
+        # J4 elbow: upright/back low-torque posture vs forward-extended high-torque posture
+        ("J4_lowload_5deg", (0.0, -35.0, 0.0, 100.0, 0.0, 15.0, 0.0), 3, 75.0, 125.0, 5.0),
+        ("J4_lowload_25deg", (0.0, -35.0, 0.0, 100.0, 0.0, 15.0, 0.0), 3, 40.0, 160.0, 25.0),
+        ("J4_highload_5deg", (0.0, 45.0, 0.0, 130.0, 0.0, 15.0, 0.0), 3, 105.0, 155.0, 5.0),
+        ("J4_highload_25deg", (0.0, 45.0, 0.0, 130.0, 0.0, 15.0, 0.0), 3, 95.0, 175.0, 25.0),
+        # J2 shoulder: folded short lever-arm (J4=65) vs extended long lever-arm (J4=155)
+        ("J2_shortarm_5deg", (0.0, -35.0, 0.0, 65.0, 0.0, 15.0, 0.0), 1, -55.0, -15.0, 5.0),
+        ("J2_shortarm_25deg", (0.0, -35.0, 0.0, 65.0, 0.0, 15.0, 0.0), 1, -70.0, 0.0, 25.0),
+        ("J2_longarm_5deg", (0.0, -15.0, 0.0, 155.0, 0.0, 15.0, 0.0), 1, -40.0, 10.0, 5.0),
+        ("J2_longarm_25deg", (0.0, -15.0, 0.0, 155.0, 0.0, 15.0, 0.0), 1, -65.0, 45.0, 25.0),
+        # J6 wrist: vertical arm (low gravity torque on J6) vs horizontal forearm (max gravity torque)
+        ("J6_lowload_10deg", (0.0, 0.0, 0.0, 165.0, 0.0, 0.0, 0.0), 5, -40.0, 40.0, 10.0),
+        ("J6_lowload_35deg", (0.0, 0.0, 0.0, 165.0, 0.0, 0.0, 0.0), 5, -75.0, 85.0, 35.0),
+        ("J6_highload_10deg", (0.0, 20.0, 0.0, 105.0, 0.0, 0.0, 0.0), 5, -40.0, 40.0, 10.0),
+        ("J6_highload_35deg", (0.0, 20.0, 0.0, 105.0, 0.0, 0.0, 0.0), 5, -75.0, 85.0, 35.0),
+    )
+
+    for name, base_deg, j_idx, lo_deg, hi_deg, speed_deg in contrast_specs:
+        base_q = np.deg2rad(np.asarray(base_deg, dtype=np.float64))
+        mid = 0.5 * math.radians(lo_deg + hi_deg)
+        half = 0.5 * math.radians(hi_deg - lo_deg)
+        while True:
+            q_lo = base_q.copy()
+            q_hi = base_q.copy()
+            q_lo[j_idx] = mid - half
+            q_hi[j_idx] = mid + half
+            if _transition_safe(env, q_lo, q_hi, steps=24):
+                break
+            half *= 0.85
+            if half < math.radians(5.0):
+                raise RuntimeError(f"cannot find safe open Q2 sweep {name} for {cfg.name}")
+        pairs.append(
+            SweepPair(
+                name=name,
+                speed_deg_s=speed_deg,
+                q_low=q_lo,
+                q_high=q_hi,
+                speed_rad_s=math.radians(speed_deg),
+                acc_rad_s2=acc_rad,
+            )
+        )
+
+    # Part 2: Wide coupled multi-axis diagonal sweeps (all 7 joints moving simultaneously)
+    direction = np.array([1.0, -0.75, 1.0, -0.85, 1.0, -0.85, 1.0], dtype=np.float64)
+    coupled_tiers = ((2.0, 10.0), (5.0, 20.0), (15.0, 35.0), (30.0, 45.0))
+    for speed_deg, amp_deg in coupled_tiers:
+        amp_rad = math.radians(amp_deg)
+        q_lo = center - amp_rad * direction
+        q_hi = center + amp_rad * direction
+        while not _transition_safe(env, q_lo, q_hi, steps=24):
+            amp_rad *= 0.85
+            if amp_rad < math.radians(5.0):
+                raise RuntimeError(f"cannot find safe open Q2 coupled sweep for {cfg.name}")
+            q_lo = center - amp_rad * direction
+            q_hi = center + amp_rad * direction
+        pairs.append(
+            SweepPair(
+                name=f"coupled_{int(speed_deg)}deg",
+                speed_deg_s=speed_deg,
+                q_low=q_lo,
+                q_high=q_hi,
+                speed_rad_s=math.radians(speed_deg),
+                acc_rad_s2=acc_rad,
+            )
+        )
+
+    spec: dict[str, Any] = {
+        "regime": "quasistatic_q2",
+        "robot": cfg.name,
+        "profile": "open_above_table",
+        "pairs": [
+            [p.name, p.speed_deg_s, np.round(p.q_low, 8).tolist(), np.round(p.q_high, 8).tolist()]
+            for p in pairs
+        ],
+    }
+    if tool_envelope is not None:
+        spec["payload_envelope"] = tool_envelope.payload_id
+    return SweepPlan(
+        regime="quasistatic_q2",
+        robot=cfg.name,
+        center_q=center,
+        pairs=tuple(pairs),
+        transition_speed_rad_s=MAX_STATIC_SWEEP_SPEED_RAD_S,
+        program_sha256=compute_program_sha256(spec),
+        recipe_path=recipe,
+    )
+
+
 def build_q2_plan(
     cfg: RobotConfig,
     calib: KinematicsCalibration,
     *,
     tool_envelope: ToolEnvelopeSpec | None = None,
 ) -> SweepPlan:
-    """Build Q2 coupled multi-axis bidirectional constant-speed sweeps (2, 5, 10 deg/s)."""
+    """Build Q2 coupled / multi-load bidirectional constant-speed sweeps."""
     if tool_envelope is not None:
         bare_plan = build_q2_plan(cfg, calib, tool_envelope=None)
         env = ArmKinematicEnv(cfg, calib, tool_envelope=tool_envelope)
@@ -454,6 +728,8 @@ def build_q2_plan(
     else:
         env = ArmKinematicEnv(cfg, calib)
         recipe = "configs/robots.yaml"
+    if cfg.trajectory_profile == "open_above_table":
+        return _build_open_above_table_q2_plan(cfg, env, recipe=recipe, tool_envelope=tool_envelope)
     center = np.asarray(cfg.center_q_rad, dtype=np.float64)
     direction = np.array([1.0 if k % 2 == 0 else -1.0 for k in range(cfg.dof)], dtype=np.float64)
     acc_rad = math.radians(60.0)
@@ -531,12 +807,20 @@ def build_d1_plan(
         env = ArmKinematicEnv(cfg, calib)
         recipe = "configs/robots.yaml"
     center = np.asarray(cfg.center_q_rad, dtype=np.float64)
-    offsets_deg = [
-        np.array([22.0, 18.0, -18.0, 25.0, 20.0, 25.0, 25.0])[: cfg.dof],
-        np.array([-24.0, -16.0, 18.0, -25.0, -20.0, -25.0, -25.0])[: cfg.dof],
-        np.array([26.0, -15.0, 20.0, -20.0, 22.0, -20.0, 20.0])[: cfg.dof],
-        np.array([-20.0, 18.0, -16.0, 22.0, -18.0, 22.0, -22.0])[: cfg.dof],
-    ]
+    if cfg.trajectory_profile == "open_above_table":
+        offsets_deg = [
+            np.array([45.0, 32.0, -35.0, 38.0, 35.0, 40.0, 45.0])[: cfg.dof],
+            np.array([-45.0, -30.0, 35.0, -38.0, -35.0, -40.0, -45.0])[: cfg.dof],
+            np.array([48.0, -28.0, 38.0, -30.0, 40.0, -35.0, 38.0])[: cfg.dof],
+            np.array([-40.0, 32.0, -32.0, 35.0, -35.0, 38.0, -40.0])[: cfg.dof],
+        ]
+    else:
+        offsets_deg = [
+            np.array([22.0, 18.0, -18.0, 25.0, 20.0, 25.0, 25.0])[: cfg.dof],
+            np.array([-24.0, -16.0, 18.0, -25.0, -20.0, -25.0, -25.0])[: cfg.dof],
+            np.array([26.0, -15.0, 20.0, -20.0, 22.0, -20.0, 20.0])[: cfg.dof],
+            np.array([-20.0, 18.0, -16.0, 22.0, -18.0, 22.0, -22.0])[: cfg.dof],
+        ]
     waypoints = [center]
     for off in offsets_deg:
         scale = 1.0
@@ -570,8 +854,13 @@ def build_d1_plan(
         q_chk = np.vstack([seg.evaluate(float(tv))[0] for tv in ts_chk])
         qd_chk = np.vstack([seg.evaluate(float(tv))[1] for tv in ts_chk])
         v_tcp = env.max_tcp_speed(q_chk, qd_chk)
-        if v_tcp > cfg.max_tcp_speed_m_s:
-            dur = math.ceil((dur * (v_tcp / cfg.max_tcp_speed_m_s) * 1.01) / DEFAULT_SERVO_DT_S)
+        tcp_cap = (
+            0.82 * cfg.max_tcp_speed_m_s
+            if (cfg.trajectory_profile == "open_above_table" and tool_envelope is None)
+            else cfg.max_tcp_speed_m_s
+        )
+        if v_tcp > tcp_cap:
+            dur = math.ceil((dur * (v_tcp / tcp_cap) * 1.01) / DEFAULT_SERVO_DT_S)
             dur *= DEFAULT_SERVO_DT_S
             seg = QuinticSegment(
                 name=f"d1_seg{idx}",
@@ -831,6 +1120,145 @@ def _time_scale_fourier_plan(
     )
 
 
+def _synthesize_open_above_table_d2_fourier_plan(
+    cfg: RobotConfig,
+    *,
+    env: ArmKinematicEnv,
+    recipe_path: str,
+    speed_tier: str,
+    cycles: int,
+    dt_s: float,
+    transition_start_q: np.ndarray | None = None,
+) -> DynamicTrajectoryPlan:
+    """High-energy wide-excursion 5-harmonic Fourier solver for open-above-table profile."""
+    tier = cfg.speed_tiers[speed_tier]
+    center = np.asarray(cfg.center_q_rad, dtype=np.float64)
+    if transition_start_q is not None and not _transition_safe(env, transition_start_q, center, steps=25):
+        raise RuntimeError(f"unsafe transition to dynamic start pose for {cfg.name} (open_above_table D2)")
+
+    period = FOURIER_PERIOD_S
+    times_probe = np.linspace(0.0, period, 240, endpoint=False)
+    rng = np.random.default_rng(20261201)
+
+    max_vel = min(tier.max_vel_rad_s, math.radians(150.0))
+    max_acc = tier.max_acc_rad_s2
+    max_jerk = cfg.jerk_limit_rad_s3
+    max_exc_vec = np.deg2rad(np.array([85.0, 52.0, 65.0, 55.0, 75.0, 60.0, 80.0], dtype=np.float64))[
+        : cfg.dof
+    ]
+    joint_weight = np.array([1.45, 0.95, 1.0, 1.0, 1.1, 1.0, 1.15], dtype=np.float64)[: cfg.dof]
+    tier_tcp_cap = {"low": 0.62, "med": 0.82, "high": 0.96}.get(speed_tier, 0.96) * cfg.max_tcp_speed_m_s
+
+    best_score = -1.0
+    best_params: tuple[np.ndarray, np.ndarray] | None = None
+
+    for _ in range(140):
+        a14 = rng.uniform(-1.0, 1.0, size=(cfg.dof, 4))
+        a5 = -np.sum(a14, axis=1, keepdims=True)
+        a_raw = np.hstack([a14, a5])
+
+        b13 = rng.uniform(-1.0, 1.0, size=(cfg.dof, 3))
+        b4, b5 = _solve_fourier_b4_b5(b13)
+        b_raw = np.column_stack([b13, b4, b5])
+
+        _, qd_raw, _, _ = _eval_fourier_arrays(np.zeros(cfg.dof), a_raw, b_raw, period, times_probe)
+        p_scale = np.maximum(np.max(np.abs(qd_raw), axis=0), 1e-6)
+        a_norm = (a_raw / p_scale[:, None]) * joint_weight[:, None]
+        b_norm = (b_raw / p_scale[:, None]) * joint_weight[:, None]
+
+        q_u, qd_u, qdd_u, qddd_u = _eval_fourier_arrays(
+            np.zeros(cfg.dof), a_norm, b_norm, period, times_probe
+        )
+        exc_ratio = float(np.min(max_exc_vec / np.maximum(np.max(np.abs(q_u), axis=0), 1e-6)))
+        alpha = min(
+            max_vel / float(np.max(np.abs(qd_u))),
+            max_acc / float(np.max(np.abs(qdd_u))),
+            max_jerk / float(np.max(np.abs(qddd_u))),
+            exc_ratio,
+        )
+        ok = False
+        for _shrink in range(6):
+            q_c = center[None, :] + alpha * q_u
+            if all(
+                (r := env.evaluate_pose(row, limit_margin_rad=0.08))["ok"]
+                and r["min_self_distance_m"] >= 0.020
+                and r["min_floor_distance_m"] >= 0.10
+                for row in q_c[::3]
+            ):
+                ok = True
+                break
+            alpha *= 0.88
+        if not ok:
+            continue
+
+        v_tcp = env.max_tcp_speed(center[None, :] + alpha * q_u[::2], alpha * qd_u[::2])
+        if v_tcp > tier_tcp_cap:
+            alpha *= (tier_tcp_cap / v_tcp) * 0.98
+
+        q_s = alpha * q_u
+        qd_s = alpha * qd_u
+        qdd_s = alpha * qdd_u
+        feat = np.hstack(
+            [
+                q_s / max(float(np.std(q_s)), 1e-6),
+                qd_s / max(float(np.std(qd_s)), 1e-6),
+                qdd_s / max(float(np.std(qdd_s)), 1e-6),
+            ]
+        )
+        svals = np.linalg.svd(feat, compute_uv=False)
+        cond_score = float(svals[-1] / max(svals[0], 1e-6))
+        energy_score = float(np.mean(np.std(qd_s, axis=0)) * np.mean(np.std(qdd_s, axis=0)))
+        score = cond_score * energy_score
+        if score > best_score:
+            best_score = score
+            best_params = (a_norm * alpha, b_norm * alpha)
+
+    if best_params is None:
+        raise RuntimeError(f"failed to synthesize open_above_table D2 Fourier trajectory for {cfg.name}")
+
+    a_scaled, b_scaled = best_params
+    # Final dense verification against exact limits on the servo dt grid
+    n_dense = max(2, int(round(period / dt_s)))
+    t_dense = np.linspace(0.0, period, n_dense, endpoint=False)
+    q_d, qd_d, qdd_d, qddd_d = _eval_fourier_arrays(center, a_scaled, b_scaled, period, t_dense)
+    overshoot = max(
+        1.0,
+        float(np.max(np.abs(qd_d))) / max(tier.max_vel_rad_s, 1e-6),
+        float(np.max(np.abs(qdd_d))) / max(tier.max_acc_rad_s2, 1e-6),
+        float(np.max(np.abs(qddd_d))) / max(cfg.jerk_limit_rad_s3, 1e-6),
+        env.max_tcp_speed(q_d[::4], qd_d[::4]) / max(tier_tcp_cap, 1e-6),
+    )
+    if overshoot > 1.0:
+        shrink = 0.995 / overshoot
+        a_scaled = a_scaled * shrink
+        b_scaled = b_scaled * shrink
+
+    fc = FourierCoeffs(center_q=center, period_s=period, a=a_scaled, b=b_scaled, cycles=int(cycles))
+    spec = {
+        "regime": "dynamic_d2_fourier",
+        "robot": cfg.name,
+        "profile": "open_above_table",
+        "speed_tier": speed_tier,
+        "period_s": period,
+        "cycles": int(cycles),
+        "center_q": np.round(center, 8).tolist(),
+        "a": np.round(a_scaled, 8).tolist(),
+        "b": np.round(b_scaled, 8).tolist(),
+    }
+    return DynamicTrajectoryPlan(
+        regime="dynamic_d2_fourier",
+        robot=cfg.name,
+        speed_tier=speed_tier,
+        total_duration_s=period * int(cycles),
+        dt_s=float(dt_s),
+        q_start=center.copy(),
+        q_end=center.copy(),
+        program_sha256=compute_program_sha256(spec),
+        recipe_path=recipe_path,
+        fourier=fc,
+    )
+
+
 def build_d2_plan(
     cfg: RobotConfig,
     calib: KinematicsCalibration,
@@ -856,6 +1284,16 @@ def build_d2_plan(
                 speed_tier=speed_tier,
                 recipe_path="configs/payloads.yaml",
             )
+        if cfg.trajectory_profile == "open_above_table":
+            return _synthesize_open_above_table_d2_fourier_plan(
+                cfg,
+                env=env_tool,
+                recipe_path="configs/payloads.yaml",
+                speed_tier=speed_tier,
+                cycles=cycles,
+                dt_s=DEFAULT_SERVO_DT_S,
+                transition_start_q=np.asarray(tool_envelope.park_q_rad, dtype=np.float64),
+            )
         return _synthesize_d2_fourier_plan(
             cfg,
             calib,
@@ -878,6 +1316,15 @@ def build_d2_plan(
             high_plan,
             speed_tier=speed_tier,
             recipe_path="configs/robots.yaml",
+        )
+    if cfg.trajectory_profile == "open_above_table":
+        return _synthesize_open_above_table_d2_fourier_plan(
+            cfg,
+            env=env_bare,
+            recipe_path="configs/robots.yaml",
+            speed_tier=speed_tier,
+            cycles=cycles,
+            dt_s=DEFAULT_SERVO_DT_S,
         )
     return _synthesize_d2_fourier_plan(
         cfg,

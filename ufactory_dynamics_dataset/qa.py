@@ -301,8 +301,10 @@ def evaluate_dataset_qa(
         min_hz, dt_thresh_us, dt_max_lim = 190.0, 8000, 20000
         hz_key, dt_key = "hz_median_ge_190", "dt_le_8000us_frac"
     else:
-        min_hz, dt_thresh_us, dt_max_lim = 200.0, 6500, 15000
-        hz_key, dt_key = "hz_median_ge_200", "dt_le_6500us_frac"
+        # 250 Hz (~4020 us nominal): tolerate AC1320 (~6.0-6.3 ms) and AC1304 moving (~6.7-7.2 ms)
+        # periodic ~1.4% RTOS housekeeping ticks while strictly catching real 1-frame drops (~8.0 ms).
+        min_hz, dt_thresh_us, dt_max_lim = 200.0, 7500, 15000
+        hz_key, dt_key = "hz_median_ge_200", "dt_le_7500us_frac"
 
     if dt_parts:
         dt_cat = np.concatenate(dt_parts)

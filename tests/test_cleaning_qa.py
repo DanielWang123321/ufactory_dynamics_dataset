@@ -202,13 +202,13 @@ def test_qa_tolerates_periodic_5900us_scheduler_tick_and_blocks_s1_subset_promot
 ) -> None:
     cfg = load_robot_config("xarm6")
 
-    # 1. Normal ~5900 us scheduler tick (~1.25%): sampling passes, promotion blocked unless allow_subset=True
-    cleaned_ok = clean_and_differentiate(_synth_static_s1_subset(dof=cfg.dof, tick_stride=80, tick_us=5900))
+    # 1. Normal ~5900-7100 us scheduler tick (~1.4%): sampling passes, promotion blocked unless allow_subset
+    cleaned_ok = clean_and_differentiate(_synth_static_s1_subset(dof=cfg.dof, tick_stride=72, tick_us=6850))
     passed_strict, summary_strict, stats_strict = evaluate_dataset_qa(
         cfg, "static_s1_20poses", cleaned_ok, historical_reports_root=tmp_path, allow_subset=False
     )
     assert not passed_strict
-    assert summary_strict.qa_checks["dt_le_6500us_frac"] == 1.0
+    assert summary_strict.qa_checks["dt_le_7500us_frac"] == 1.0
     assert stats_strict["drop_count"] == 0
     assert not summary_strict.qa_checks["s1_full_20poses"]
     assert any("S1 pose count 3 != 20" in msg for msg in summary_strict.regime_metrics["failures"])
@@ -217,7 +217,7 @@ def test_qa_tolerates_periodic_5900us_scheduler_tick_and_blocks_s1_subset_promot
         cfg, "static_s1_20poses", cleaned_ok, historical_reports_root=tmp_path, allow_subset=True
     )
     assert passed_sub
-    assert summary_sub.qa_checks["dt_le_6500us_frac"] == 1.0
+    assert summary_sub.qa_checks["dt_le_7500us_frac"] == 1.0
     assert stats_sub["drop_count"] == 0
 
     # 2. Actual ~8050 us dropped frames (>1% of steps) must fail even with allow_subset=True
@@ -226,9 +226,9 @@ def test_qa_tolerates_periodic_5900us_scheduler_tick_and_blocks_s1_subset_promot
         cfg, "static_s1_20poses", cleaned_drop, historical_reports_root=tmp_path, allow_subset=True
     )
     assert not passed_drop
-    assert stats_drop["dt_le_6500us_frac"] < 0.99
+    assert stats_drop["dt_le_7500us_frac"] < 0.99
     assert stats_drop["drop_count"] > 0
-    assert any("frac_dt_le_6500us" in msg for msg in summary_drop.regime_metrics["failures"])
+    assert any("frac_dt_le_7500us" in msg for msg in summary_drop.regime_metrics["failures"])
 
 
 def test_build_datasets_index_validates_and_hashes_runs(tmp_path: Path) -> None:

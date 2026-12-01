@@ -66,6 +66,7 @@ class RobotConfig:
     min_link_z_m: float
     max_tcp_speed_m_s: float = 0.85
     d2_same_spatial_path: bool = False
+    trajectory_profile: str = "standard"
 
     @property
     def preflight_xml(self) -> Path:
@@ -96,6 +97,12 @@ def _parse_robot_entry(name: str, raw: dict[str, Any]) -> RobotConfig:
             max_acc_rad_s2=float(tier_raw["max_acc_rad_s2"]),
         )
     center_rad = tuple(float(v) for v in np.deg2rad(raw["center_q_deg"]))
+    trajectory_profile = str(raw.get("trajectory_profile", "standard"))
+    if trajectory_profile not in ("standard", "open_above_table"):
+        raise ValueError(
+            f"Unknown trajectory_profile {trajectory_profile!r} for {name}; "
+            "expected 'standard' or 'open_above_table'"
+        )
     return RobotConfig(
         name=name,
         dof=int(raw["dof"]),
@@ -114,6 +121,7 @@ def _parse_robot_entry(name: str, raw: dict[str, Any]) -> RobotConfig:
         min_link_z_m=float(raw["min_link_z_m"]),
         max_tcp_speed_m_s=float(raw.get("max_tcp_speed_m_s", 0.85)),
         d2_same_spatial_path=bool(raw.get("d2_same_spatial_path", False)),
+        trajectory_profile=trajectory_profile,
     )
 
 

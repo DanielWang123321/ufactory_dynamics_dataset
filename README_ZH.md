@@ -4,7 +4,7 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-面向 UFACTORY 开发者与研究人员的五款机械臂（`lite6`、`xarm5`、`xarm6`、`xarm7`、`uf850`）真机运动学标定与 ~`248.5 Hz` 多负载关节动力学基准数据集（裸法兰 `0kg` 与直锁法兰负载 `1kg / 3kg`，配置可扩展至 `0.5kg`），以及 `xarm6` 挂载 `AI1500` 六维力矩传感器的 ~`198.4 Hz` 多负载参考数据。全库当前包含 **111 组关节动力学数据**（`datasets/`，`50` 组裸法兰 `0kg` + `xarm5` / `xarm6` / `uf850` 全套 `1kg / 3kg` + `xarm7 1kg S1`，`1,390,299` 帧、约 `405 MB`）与 **9 组六维力矩多负载数据**（`datasets_ft/`，`0kg / 1kg / 3kg`，`71,270` 帧、约 `71 MB`），统一采用仿真器中立的 **Dataset Schema v1.0** 格式，可直接用于惯量与摩擦辨识、负载与六维力/力矩动力学校验及仿真与真机一致性评估（如 `ufactory_mujoco`、`ufactory_genesis`、Pinocchio、Isaac Lab、Drake 等）。
+面向 UFACTORY 开发者与研究人员的五款机械臂（`lite6`、`xarm5`、`xarm6`、`xarm7`、`uf850`）真机运动学标定与 ~`248.5 Hz` 多负载关节动力学基准数据集（裸法兰 `0kg` 与直锁法兰负载 `1kg / 3kg`，配置可扩展至 `0.5kg`），以及 `xarm6` 挂载 `AI1500` 六维力矩传感器的 ~`198.4 Hz` 多负载参考数据。全库当前包含 **130 组关节动力学数据**（`datasets/`，`xarm5`、`xarm6`、`xarm7`、`uf850` 完整 `0kg / 1kg / 3kg` 与 `lite6` 裸法兰 `0kg`，`2,012,955` 帧、约 `516 MB`）与 **9 组六维力矩多负载数据**（`datasets_ft/`，`0kg / 1kg / 3kg`，`71,270` 帧、约 `71 MB`），统一采用仿真器中立的 **Dataset Schema v1.0** 格式，可直接用于惯量与摩擦辨识、负载与六维力/力矩动力学校验及仿真与真机一致性评估（如 `ufactory_mujoco`、`ufactory_genesis`、Pinocchio、Isaac Lab、Drake 等）。
 
 ---
 
@@ -79,7 +79,7 @@ ft_raw, ft_ext = ds_ft.ft_raw, ds_ft.ft_ext
 | `lite6` | 6 | `lite6` | `LI100609241B56` | `v2.8.2` | [`calibrations/lite6_kinematics_241B56.yaml`](calibrations/lite6_kinematics_241B56.yaml) | 导出的控制器单机运动学标定；腕部采用 18-bit 编码器（`DL1000`） |
 | `xarm5` | 5 | `xarm5_1305` | `XF130505D43A02` | `v2.8.2` | [`calibrations/xarm5_kinematics_D43A02.yaml`](calibrations/xarm5_kinematics_D43A02.yaml) | 基于 POE 旋量重建的单机运动学标定（规避 `J2/J3/J4` 平行轴 DH 退化） |
 | `xarm6` | 6 | `xarm6_1305` | `XI130505L56A01` | `v2.8.2` | [`calibrations/xarm6_kinematics_L56A01.yaml`](calibrations/xarm6_kinematics_L56A01.yaml) | 导出的控制器单机运动学标定（同时用于 `AI1500` 六维力矩多负载基准采集） |
-| `xarm7` | 7 | `xarm7_1305` | `XS130502F56A0C` | `v2.8.2` | [`calibrations/xarm7_kinematics_F56A0C.yaml`](calibrations/xarm7_kinematics_F56A0C.yaml) | 导出的控制器单机运动学标定；7 轴冗余激励覆盖非零 `J3` 姿态 |
+| `xarm7` | 7 | `xarm7_1305` | `XS130510D43A04` | `v2.8.2` | [`calibrations/xarm7_kinematics_D43A04.yaml`](calibrations/xarm7_kinematics_D43A04.yaml) | 导出的控制器单机运动学标定；采用 `open_above_table` 大行程 7 轴激励配置及时间缩放同空间路径 `D2` |
 | `uf850` | 6 | `uf850` | `FX851005F54B07` | `v2.8.100` | [`calibrations/uf850_kinematics_F54B07.yaml`](calibrations/uf850_kinematics_F54B07.yaml) | 导出的控制器单机运动学标定；保留原厂纯旋转 `tcp_offset=[0, 0, 0, 3.141593, -0.436332, 0]` |
 
 ---
@@ -99,15 +99,19 @@ $$\tau = \left(M(q) + \mathrm{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} +
 | `D1` | `dynamic_d1_ptp` | 3 (`low`/`med`/`high`) | `Mode 1`（`250 Hz` `set_servo_angle_j`），起止 $\dot{q}=\ddot{q}=0$ 的五次多项式点到点扫掠（速度档位见 [`configs/robots.yaml`](configs/robots.yaml)） | `'d1_seg{0..4}'` 与 `'d1_seg{0..4}_hold'` | 瞬态加减速惯量项 $(M(q)+\mathrm{diag}(I_a))\ddot{q}$ 与粘滞阻尼 |
 | `D2` | `dynamic_d2_fourier` | 3 (`low`/`med`/`high`) | `Mode 1`（`250 Hz` `set_servo_angle_j`），零边界约束 5 阶有限傅里叶周期激励（连续 3 周期 × `10 s`） | `'cycle_0'`–`'cycle_2'` | 惯量矩阵 $M(q)$、转子反射惯量 $I_a$、科氏/离心力 $C(q,\dot{q})\dot{q}$ 与线性阻尼 |
 
+[`configs/robots.yaml`](configs/robots.yaml) 中的增强激励配置说明：
+- **`xarm7`（`trajectory_profile: open_above_table`, `d2_same_spatial_path: true`）**：6 层结构化 `S2`（30 姿态）、大行程 4 速档 `Q1`（`2/5/15/35 °/s`，28 对）、负载摩擦解耦与耦合扫掠 `Q2`（`J4`/`J2`/`J6` 高低重力对比对 + `2/5/15/30 °/s` 7 轴耦合扫掠，16 对），以及时间缩放同空间路径 `D2`（单周期 `T = 44.0 / 22.0 / 10.0 s`）。
+- **`uf850`（`d2_same_spatial_path: true`）**：时间缩放同空间路径 `D2`（单周期 `T = 21.2 / 10.6 / 10.0 s`）。
+
 ### 直锁法兰多负载配置（[`configs/payloads.yaml`](configs/payloads.yaml)）
 
 直锁法兰负载数据集直接将实心钢质圆柱砝码锁紧在裸法兰上（不安装 `AI1500`，保持原生 ~`248.5 Hz` 实时流），采集前执行 `+5 mm` 径向/轴向 3D 碰撞包络与刚体 RNE 力矩利用率（`<= 85%`）离线预检（额定 `0.6 kg` 的 `lite6` 已在配置中拦截 `1kg / 3kg`）：
 
 | 负载档位 | 圆柱砝码几何规格 | 法兰系质心 (`mm`) | 解析主转动惯量 $[I_{xx}, I_{yy}, I_{zz}]$ ($\mathrm{kg\cdot m^2}$) | 当前已入库机型（`datasets/INDEX.json`） |
 | --- | --- | --- | --- | --- |
-| `0kg` | 裸法兰（无外部砝码） | `[0.0, 0.0, 0.0]` | `[0, 0, 0]` | `lite6`、`xarm5`、`xarm6`、`xarm7`、`uf850`（各 10 组） |
-| `1kg` | `1.000 kg` 钢质圆柱（`h=26 mm, d=80 mm`，参考净重 `~0.970 kg`） | `[0.0, 0.0, 13.0]` | `[4.5633e-4, 4.5633e-4, 8.0000e-4]` | `xarm6`（10 组，`20.6 MB`，`m_est=1.0038 kg`）、`xarm5`（10 组，`16.5 MB`，`m_est=1.0021 kg`）、`uf850`（10 组，`20.6 MB`，`m_est=1.0035 kg`） |
-| `3kg` | `3.000 kg` 钢质圆柱（`h=42 mm, d=110 mm`，参考净重 `~3.027 kg`） | `[0.0, 0.0, 21.0]` | `[2.7098e-3, 2.7098e-3, 4.5375e-3]` | `xarm6`（10 组，`20.6 MB`）、`xarm5`（10 组，`16.6 MB`，`m_est=3.0065 kg`）、`uf850`（10 组，`24.1 MB`，`m_est=3.0077 kg`，方案 B 同轨 `D2`）；`xarm7` 待走廊实采 |
+| `0kg` | 裸法兰（无外部砝码） | `[0.0, 0.0, 0.0]` | `[0, 0, 0]` | `lite6`、`xarm5`、`xarm6`、`xarm7`（10 组，`70.2 MB`，`open_above_table`）、`uf850`（各 10 组） |
+| `1kg` | `1.000 kg` 钢质圆柱（`h=26 mm, d=80 mm`，参考净重 `~0.970 kg`） | `[0.0, 0.0, 13.0]` | `[4.5633e-4, 4.5633e-4, 8.0000e-4]` | `xarm6`（10 组，`20.6 MB`，`m_est=1.0038 kg`）、`xarm5`（10 组，`16.5 MB`，`m_est=1.0021 kg`）、`uf850`（10 组，`20.6 MB`，`m_est=1.0035 kg`）、`xarm7`（10 组，`50.4 MB`，`m_est=1.0481 kg`） |
+| `3kg` | `3.000 kg` 钢质圆柱（`h=42 mm, d=110 mm`，参考净重 `~3.027 kg`） | `[0.0, 0.0, 21.0]` | `[2.7098e-3, 2.7098e-3, 4.5375e-3]` | `xarm6`（10 组，`20.6 MB`）、`xarm5`（10 组，`16.6 MB`，`m_est=3.0065 kg`）、`uf850`（10 组，`24.1 MB`，`m_est=3.0077 kg`，同路径 `D2`）、`xarm7`（10 组，`51.3 MB`，`m_est=3.1493 kg`） |
 
 ### 六维力矩传感器（`AI1500`）多负载数据集（`datasets_ft/`，共 9 组）
 
@@ -123,11 +127,11 @@ $$\tau = \left(M(q) + \mathrm{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} +
 
 ## 4. 数据格式规范（Schema v1.0）
 
-全局索引 [`datasets/INDEX.json`](datasets/INDEX.json) 汇总了全部 111 组 `250 Hz` 关节动力学数据（含 `0kg` 裸法兰与直锁负载，每条均标注 `payload_id`），[`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) 汇总了全部 9 组六维力矩多负载数据（含相对路径、帧数、实测采样率与文件 SHA-256 校验值）。每组数据目录（`datasets/<robot>_<SN>/<payload_id>/<regime>/<run_id>/` 或 `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`）包含：
+全局索引 [`datasets/INDEX.json`](datasets/INDEX.json) 汇总了全部 130 组 `250 Hz` 关节动力学数据（含 `0kg` 裸法兰与直锁负载，每条均标注 `payload_id`），[`datasets_ft/INDEX.json`](datasets_ft/INDEX.json) 汇总了全部 9 组六维力矩多负载数据（含相对路径、帧数、实测采样率与文件 SHA-256 校验值）。每组数据目录（`datasets/<robot>_<SN>/<payload_id>/<regime>/<run_id>/` 或 `datasets_ft/<robot>_<SN>_<ft_sn>/<payload>/<regime>/<run_id>/`）包含：
 
 - **`manifest.json`**：元数据头（`robot_key`、`dof`、`serial_number`、`firmware`、`calibration_path` 与 `calibration_sha256`、`controller_config`、起止电机温度 `thermal_snapshot`、采样统计 `sampling_stats`、固件特性说明 `firmware_notes`、`qa_status`）。
 - **`summary.json`**：按 `segment_id` 聚合的统计量与分项质量评估指标。
-- **`raw_timeseries.csv` 与/或 `raw_timeseries.npz`**：TCP `30000` 实时流逐帧数据与离线零相位滤波导数列（预估 CSV 超过 `9.5 MB` 的长序列自动存为同名键压缩 `raw_timeseries.npz`，确保单文件 `< 10 MB`）。
+- **`raw_timeseries.csv` 与/或 `raw_timeseries.npz`**：TCP `30000` 实时流逐帧数据与离线零相位滤波导数列（预估 CSV 超过 `9.5 MB` 的长序列自动存为同名键压缩 `raw_timeseries.npz`，确保单文件 `< 15 MB`）。
 
 ### 时序字段字典（国际单位制 SI，`i = 1..dof`）
 
@@ -169,7 +173,7 @@ ufactory_dynamics_dataset/
 ├── README.md                       # 英文开发者文档（Dataset Schema v1.0 与使用指南）
 ├── README_ZH.md                    # 简体中文开发者文档
 ├── pyproject.toml                  # Python 包配置与 CLI 入口
-├── datasets/                       # 60 组通过质量校验的 250 Hz 数据集（<robot>_<SN>/<payload_id>/...）及 INDEX.json
+├── datasets/                       # 130 组通过质量校验的 250 Hz 数据集（<robot>_<SN>/<payload_id>/...）及 INDEX.json
 ├── datasets_ft/                    # 9 组通过质量校验的 200 Hz AI1500 六维力矩数据（xarm6, 0/1/3 kg）及 INDEX.json
 ├── calibrations/                   # 5 台真机单机运动学标定 YAML（Schema v1）
 ├── configs/                        # 机型安全包络、直锁与 F/T 负载配置、S1 标准姿态与固件特性记录
