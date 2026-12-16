@@ -4,7 +4,9 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-Real-robot kinematic calibrations and ~`248.5 Hz` joint dynamics benchmark dataset across all five UFACTORY robotic arms (`lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850`) under bare-flange (`0kg`) and direct-flange payload configurations (`1kg / 3kg`, extensible to `0.5kg`), plus a ~`198.4 Hz` 6-axis Force/Torque (`AI1500`) multi-payload reference suite on `xarm6`. The repository currently contains **130 joint-dynamics runs** (`datasets/`, full `0kg / 1kg / 3kg` suites on `xarm5`, `xarm6`, `xarm7`, `uf850` plus bare-flange `0kg` on `lite6`, `2,012,955` frames, ~`516 MB`) and **9 F/T multi-payload runs** (`datasets_ft/`, `0kg / 1kg / 3kg`, `71,270` frames, ~`71 MB`), stored in the simulator-agnostic **Dataset Schema v1.0** for inertial/friction identification, payload and F/T gravity/wrench validation, and sim-to-real benchmarking (e.g., `ufactory_mujoco`, `ufactory_genesis`, Pinocchio, Isaac Lab, or Drake).
+Real-robot kinematic calibrations and ~`248.5 Hz` joint dynamics benchmark dataset across all five UFACTORY robotic arms (`lite6`, `xarm5`, `xarm6`, `xarm7`, `uf850`) under bare-flange (`0kg`) and direct-flange payload configurations (`1kg / 3kg`, extensible to `0.5kg`), plus a ~`198.4 Hz` 6-axis Force/Torque (`AI1500`) multi-payload reference suite on `xarm6`. The two benchmark suites contain **130 joint-dynamics runs** (`datasets/`, full `0kg / 1kg / 3kg` suites on `xarm5`, `xarm6`, `xarm7`, `uf850` plus bare-flange `0kg` on `lite6`, `2,012,955` frames, ~`516 MB`) and **9 F/T multi-payload runs** (`datasets_ft/`, `0kg / 1kg / 3kg`, `71,270` frames, ~`71 MB`), stored in the simulator-agnostic **Dataset Schema v1.0** for inertial/friction identification, payload and F/T gravity/wrench validation, and sim-to-real benchmarking (e.g., `ufactory_mujoco`, `ufactory_genesis`, Pinocchio, Isaac Lab, or Drake).
+
+The separate [stationary small-load measurements on an xArm 7 with an AI1500](datasets_ft_static/README.md) include paired six-axis CSV recordings, explicit unloaded references and [per-channel statistics](datasets_ft_static/summary.csv).
 
 ---
 
@@ -48,7 +50,7 @@ q_j1 = cols["actual_q_J1_rad"]
 
 ### Option B — Built-in Schema v1 Loader
 
-Install the package from the repository root (`python -m pip install -e .`), then load any validated run as `(N, dof)` NumPy matrices:
+Install the package from the repository root (`python -m pip install -e .`), then load Schema v1 runs from `datasets/` and `datasets_ft/` as `(N, dof)` NumPy matrices.
 
 ```python
 from ufactory_dynamics_dataset.schema import load_dataset
@@ -123,6 +125,10 @@ Captured on `xarm6` (`SN=XI130505L56A01`, `v2.8.2`) with a UFACTORY `AI1500` 6-a
 | `1kg` | `AI1500` + `1.000 kg` steel cylinder (`h=26 mm, d=80 mm`) | `[1.600, [0, 0, 53.0]]` | `ft_static_24poses` + `ft_dynamic_d2_fourier` (`low`, `med`) | `1.1165 kg` (`Δm = 0.9663 kg`), `0.0801 N` / `0.00426 N·m` |
 | `3kg` | `AI1500` + `3.000 kg` steel cylinder (`h=42 mm, d=110 mm`) | `[3.600, [0, 0, 70.0]]` | `ft_static_24poses` + `ft_dynamic_d2_fourier` (`low`, `med`) | `3.1690 kg` (`Δm = 3.0187 kg`), `0.2025 N` / `0.01303 N·m` |
 
+### Stationary small-load F/T measurements (`datasets_ft_static/`)
+
+The [first session](datasets_ft_static/ai1500_xarm7/20261216_142506/README.md) includes two holds of about 30 s each at 0 g and a nominal 50 g, totaling 11,893 frames. The operator completed F/T load identification on a different xArm 7 from the unit in the joint benchmark. Each row contains controller time, elapsed time and two six-axis streams. These recordings omit joint trajectories and unit calibration. Read the CSV files directly using their [separate index](datasets_ft_static/INDEX.json).
+
 ---
 
 ## 4. Dataset Format (Schema v1.0)
@@ -162,7 +168,7 @@ Based on hardware firmware characterization ([`configs/firmware_semantics.json`]
 5. **Per-unit kinematic alignment**: When evaluating Cartesian poses or Jacobians, load the per-unit calibration YAML referenced by `calibration_path` in `manifest.json` (note that `uf850` retains its factory rotational `tcp_offset`, while bare-flange payload mass is `0` on all units).
 6. **6-Axis F/T (`AI1500`) calibration & firmware semantics** ([`configs/ft_firmware_semantics.json`](configs/ft_firmware_semantics.json)):
    - Enabling `AI1500` lowers TCP `30000` from ~`248.5 Hz` to ~`198.4 Hz`. Updating `set_tcp_load` modifies joint `estimated_tau` (`Δ = 2.39 N·m` for `0.6 kg`) while leaving `ft_raw_force` and `ft_ext_force` invariant (`Δ < 0.01 N`).
-   - Independent 24-pose 3D gravity/torque fits across `0kg`, `1kg`, and `3kg` identify **`0.1502 kg`** of sensor mass downstream of the strain bridge (`0.450 kg` upstream) and locate the sensor torque reference origin **`15.85 mm`** inside the `+58.6 mm` output face (**`+42.75 mm`** from the `link6` flange, agreeing to `0.05 mm` between the `1kg` and `3kg` weights). All F/T runs keep raw zero-bias untouched (`ft_zero_wrench = 0`, `ft_mass_kg = 0`) so simulator models can validate directly against uncompensated measurements.
+   - Independent 24-pose 3D gravity/torque fits across `0kg`, `1kg`, and `3kg` identify **`0.1502 kg`** of sensor mass downstream of the strain bridge (`0.450 kg` upstream) and locate the sensor torque reference origin **`15.85 mm`** inside the `+58.6 mm` output face (**`+42.75 mm`** from the `link6` flange, agreeing to `0.05 mm` between the `1kg` and `3kg` weights). All nine `datasets_ft/` runs keep raw zero-bias untouched (`ft_zero_wrench = 0`, `ft_mass_kg = 0`) so simulator models can validate directly against uncompensated measurements.
 
 ---
 
@@ -175,11 +181,12 @@ ufactory_dynamics_dataset/
 ├── pyproject.toml                  # Python package metadata and CLI entry points
 ├── datasets/                       # 130 validated 250 Hz runs (<robot>_<SN>/<payload_id>/...) and INDEX.json
 ├── datasets_ft/                    # 9 validated 200 Hz AI1500 F/T runs (xarm6, 0/1/3 kg) and INDEX.json
+├── datasets_ft_static/             # Stationary F/T holds, references, INDEX.json and summary.csv
 ├── calibrations/                   # Per-unit kinematic calibration YAMLs (Schema v1)
 ├── configs/                        # Robot safety envelopes, direct & F/T payload configs, S1 poses & firmware notes
 ├── assets/                         # Minimal headless MJCFs and collision meshes (incl. AI1500 hull STL)
 ├── ufactory_dynamics_dataset/      # Schema v1 loader, TCP 30000 collector, safety checks & QA tools
-└── tests/                          # Offline unit test suite (29 tests)
+└── tests/                          # Offline unit test suite
 ```
 
 ---
@@ -200,6 +207,7 @@ For real-robot operations, collection scripts automatically verify controller st
 | CLI Command | Purpose | Hardware Required |
 | --- | --- | --- |
 | `dataset-index` | Validate all runs under `datasets/` and regenerate `datasets/INDEX.json` | No |
+| `ft-static-index` | Check `datasets_ft_static/` offline. Use `--write` to refresh the index and statistics or `--zip` to build a standalone archive. | No |
 | `dataset-qa <run_dir> [--promote]` | Run offline data quality checks on a capture directory (with `--promote`, archive passing runs to `datasets/`) | No |
 | `traj-preflight --robot all --regime all [--payload all \| --ft]` | Offline joint limit, self-collision, floor clearance, Cartesian speed & RNE torque preflight (`--payload` checks direct-flange cylinders; `--ft` checks `AI1500` envelopes) | No |
 | `calib-sync --robot <r> [--ip <ip>] [--verify-only \| --export]` | Export per-unit kinematic calibration from the controller (`--export`) or verify SN, checksum, and FK (`--verify-only`) | Yes |
@@ -207,3 +215,9 @@ For real-robot operations, collection scripts automatically verify controller st
 | `collect-static` / `collect-sweep` / `collect-dynamic` | Execute bare-flange (`0kg`) `S` / `Q` / `D` captures with preflight, `sdk-sim` dry-run, hardware verification, and `--confirm-real` | Yes |
 | `collect-payload --robot <r> --payload <1kg\|3kg> --regime all --confirm-real` | Execute `250 Hz` direct-flange payload `S` / `Q` / `D` captures with 3D cylinder collision + RNE torque preflight, `sdk-sim`, and `S1` gravity-delta mass QA | Yes |
 | `collect-ft --robot xarm6 --payload <0kg\|1kg\|3kg> --regime all --confirm-real` | Execute `200 Hz` F/T static (24 poses) and dynamic (`low`/`med`) captures with 3D payload envelope verification | Yes |
+
+### Adding stationary F/T holds
+
+1. Create `datasets_ft_static/<sensor>_<robot>/<YYYYMMDD_HHMMSS>/` using the first hold’s local host start time. Start a new session with a fresh unloaded reference after changing hardware, mounting, pose or compensation. Include only recorded holds.
+2. Keep each original CSV under a unique name. Use a sequence suffix for repeats. Follow the [session example](datasets_ft_static/ai1500_xarm7/20261216_142506/session.json) to list start times, nominal added masses in grams and filenames in acquisition order. Set `baseline` to `null` for each 0 g hold. Each loaded hold names an earlier 0 g file from the same session. Supply a session `README.md` and update both dataset guides. Omit serial numbers, IP addresses and local paths.
+3. From the repository root run `python -m ufactory_dynamics_dataset.ft_static --write`. Review the index, statistics and notes. Run `python -m ufactory_dynamics_dataset.ft_static --zip` to verify and build `dist/ufactory_ft_static.zip`. The archive includes only the dataset guides, session notes and metadata, index, statistics and listed CSV files.

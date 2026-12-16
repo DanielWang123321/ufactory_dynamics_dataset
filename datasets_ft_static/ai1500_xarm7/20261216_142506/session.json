@@ -1,0 +1,19 @@
+{
+  "sensor": "AI1500",
+  "robot": "xArm 7",
+  "controller_firmware": "2.8.2",
+  "holds": [
+    {
+      "file": "ai1500_xarm7_0g_30s.csv",
+      "host_started_at": "2026-12-16T14:25:06.741379+08:00",
+      "nominal_mass_g": 0,
+      "baseline": null
+    },
+    {
+      "file": "ai1500_xarm7_50g_30s.csv",
+      "host_started_at": "2026-12-16T14:27:05.132289+08:00",
+      "nominal_mass_g": 50,
+      "baseline": "ai1500_xarm7_0g_30s.csv"
+    }
+  ]
+}

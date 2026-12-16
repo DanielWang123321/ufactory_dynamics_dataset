@@ -4,7 +4,9 @@
 
 [English](README.md) | [简体中文](README_ZH.md)
 
-面向 UFACTORY 开发者与研究人员的五款机械臂（`lite6`、`xarm5`、`xarm6`、`xarm7`、`uf850`）真机运动学标定与 ~`248.5 Hz` 多负载关节动力学基准数据集（裸法兰 `0kg` 与直锁法兰负载 `1kg / 3kg`，配置可扩展至 `0.5kg`），以及 `xarm6` 挂载 `AI1500` 六维力矩传感器的 ~`198.4 Hz` 多负载参考数据。全库当前包含 **130 组关节动力学数据**（`datasets/`，`xarm5`、`xarm6`、`xarm7`、`uf850` 完整 `0kg / 1kg / 3kg` 与 `lite6` 裸法兰 `0kg`，`2,012,955` 帧、约 `516 MB`）与 **9 组六维力矩多负载数据**（`datasets_ft/`，`0kg / 1kg / 3kg`，`71,270` 帧、约 `71 MB`），统一采用仿真器中立的 **Dataset Schema v1.0** 格式，可直接用于惯量与摩擦辨识、负载与六维力/力矩动力学校验及仿真与真机一致性评估（如 `ufactory_mujoco`、`ufactory_genesis`、Pinocchio、Isaac Lab、Drake 等）。
+面向 UFACTORY 开发者与研究人员的五款机械臂（`lite6`、`xarm5`、`xarm6`、`xarm7`、`uf850`）真机运动学标定与 ~`248.5 Hz` 多负载关节动力学基准数据集（裸法兰 `0kg` 与直锁法兰负载 `1kg / 3kg`，配置可扩展至 `0.5kg`），以及 `xarm6` 挂载 `AI1500` 六维力矩传感器的 ~`198.4 Hz` 多负载参考数据。两类基准共包含 **130 组关节动力学数据**（`datasets/`，`xarm5`、`xarm6`、`xarm7`、`uf850` 完整 `0kg / 1kg / 3kg` 与 `lite6` 裸法兰 `0kg`，`2,012,955` 帧、约 `516 MB`）与 **9 组六维力矩多负载数据**（`datasets_ft/`，`0kg / 1kg / 3kg`，`71,270` 帧、约 `71 MB`），统一采用仿真器中立的 **Dataset Schema v1.0** 格式，可直接用于惯量与摩擦辨识、负载与六维力/力矩动力学校验及仿真与真机一致性评估（如 `ufactory_mujoco`、`ufactory_genesis`、Pinocchio、Isaac Lab、Drake 等）。
+
+另有 [xArm 7 搭载 AI1500 的静态小负载实测数据](datasets_ft_static/README_ZH.md)，按批次提供空载和加载时的双路六轴 CSV、同批基线及[分通道统计](datasets_ft_static/summary.csv)。
 
 ---
 
@@ -48,7 +50,7 @@ q_j1 = cols["actual_q_J1_rad"]
 
 ### 方式二：使用仓库内置 Schema v1 加载器
 
-在仓库根目录安装 Python 包后（`python -m pip install -e .`），可直接以 `(N, dof)` NumPy 矩阵形式读取任意一组数据：
+在仓库根目录安装 Python 包后（`python -m pip install -e .`），可直接以 `(N, dof)` NumPy 矩阵形式读取 `datasets/` 和 `datasets_ft/` 下的 Schema v1 数据。
 
 ```python
 from ufactory_dynamics_dataset.schema import load_dataset
@@ -123,6 +125,10 @@ $$\tau = \left(M(q) + \mathrm{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} +
 | `1kg` | `AI1500` + `1.000 kg` 钢质圆柱砝码（`h=26 mm, d=80 mm`） | `[1.600, [0, 0, 53.0]]` | `ft_static_24poses` + `ft_dynamic_d2_fourier`（`low`、`med`） | `1.1165 kg`（`Δm = 0.9663 kg`），`0.0801 N` / `0.00426 N·m` |
 | `3kg` | `AI1500` + `3.000 kg` 钢质圆柱砝码（`h=42 mm, d=110 mm`） | `[3.600, [0, 0, 70.0]]` | `ft_static_24poses` + `ft_dynamic_d2_fourier`（`low`、`med`） | `3.1690 kg`（`Δm = 3.0187 kg`），`0.2025 N` / `0.01303 N·m` |
 
+### 静态小负载六维力与力矩数据（`datasets_ft_static/`）
+
+[首批记录](datasets_ft_static/ai1500_xarm7/20261216_142506/README.md)包含空载和标称 50 g 各约 30 s，共 11,893 帧。本次使用的 xArm 7 与关节动力学基准中的 xArm 7 为不同设备，采集前已完成力矩负载辨识。每帧包含控制器时间戳、相对时间及两路六轴读数，不含关节轨迹或单机标定。按[独立索引](datasets_ft_static/INDEX.json)直接读取 CSV。
+
 ---
 
 ## 4. 数据格式规范（Schema v1.0）
@@ -162,7 +168,7 @@ $$\tau = \left(M(q) + \mathrm{diag}(I_a)\right)\ddot{q} + C(q, \dot{q})\dot{q} +
 5. **同源运动学对齐**：若分析涉及末端笛卡尔位姿或雅可比矩阵，请加载 `manifest.json` 中 `calibration_path` 指向的单机标定 YAML（其中 `uf850` 保留了原厂纯旋转 `tcp_offset`，全部机型的裸法兰负载质量均为 `0`）。
 6. **六维力矩传感器（`AI1500`）标定与固件语义**（[`configs/ft_firmware_semantics.json`](configs/ft_firmware_semantics.json)）：
    - 启用 `AI1500` 后 TCP `30000` 由 ~`248.5 Hz` 降至 ~`198.4 Hz`。修改 `set_tcp_load` 会改变关节 `estimated_tau`（`0.6 kg` 变化 `2.39 N·m`），但不影响 `ft_raw_force` 与 `ft_ext_force`（`Δ < 0.01 N`）。
-   - `0kg / 1kg / 3kg` 三档 24 姿态 3D 重力与力矩独立辨识表明：`AI1500` 应变桥下游敏感端质量为 **`0.1502 kg`**（上游 `0.450 kg`），力矩测量原点位于 `+58.6 mm` 输出端面内侧 **`15.85 mm`** 处（即距 `link6` 法兰 **`+42.75 mm`**，`1kg` 与 `3kg` 独立推算一致性达 `0.05 mm`）。全套数据保留原始未归零读数（`ft_zero_wrench = 0`、`ft_mass_kg = 0`），便于仿真器直接校验原始六维力/力矩模型。
+   - `0kg / 1kg / 3kg` 三档 24 姿态 3D 重力与力矩独立辨识表明：`AI1500` 应变桥下游敏感端质量为 **`0.1502 kg`**（上游 `0.450 kg`），力矩测量原点位于 `+58.6 mm` 输出端面内侧 **`15.85 mm`** 处（即距 `link6` 法兰 **`+42.75 mm`**，`1kg` 与 `3kg` 独立推算一致性达 `0.05 mm`）。上述 `datasets_ft/` 中的 9 组数据保留原始未归零读数（`ft_zero_wrench = 0`、`ft_mass_kg = 0`），便于仿真器直接校验原始六维力/力矩模型。
 
 ---
 
@@ -175,11 +181,12 @@ ufactory_dynamics_dataset/
 ├── pyproject.toml                  # Python 包配置与 CLI 入口
 ├── datasets/                       # 130 组通过质量校验的 250 Hz 数据集（<robot>_<SN>/<payload_id>/...）及 INDEX.json
 ├── datasets_ft/                    # 9 组通过质量校验的 200 Hz AI1500 六维力矩数据（xarm6, 0/1/3 kg）及 INDEX.json
+├── datasets_ft_static/             # 静态小负载六轴 CSV、同批基线、INDEX.json 和 summary.csv
 ├── calibrations/                   # 5 台真机单机运动学标定 YAML（Schema v1）
 ├── configs/                        # 机型安全包络、直锁与 F/T 负载配置、S1 标准姿态与固件特性记录
 ├── assets/                         # 离线轨迹碰撞预检用最小无视觉模型与碰撞网格（含 AI1500 包络 STL）
 ├── ufactory_dynamics_dataset/      # Schema v1 加载器、TCP 30000 采集、安全校验与离线 QA 工具包
-└── tests/                          # 离线单元测试套件（29 项）
+└── tests/                          # 离线单元测试套件
 ```
 
 ---
@@ -200,6 +207,7 @@ pytest tests -v
 | CLI 命令 | 用途 | 需要真机 |
 | --- | --- | --- |
 | `dataset-index` | 校验 `datasets/` 下全部数据并重新生成 `datasets/INDEX.json` | 否 |
+| `ft-static-index` | 离线校验 `datasets_ft_static/`，加 `--write` 更新索引与统计，加 `--zip` 生成独立发布包 | 否 |
 | `dataset-qa <run_dir> [--promote]` | 对采集目录运行离线数据质量校验（加 `--promote` 可将通过校验的数据归档至 `datasets/`） | 否 |
 | `traj-preflight --robot all --regime all [--payload all \| --ft]` | 离线关节限位、自碰撞、桌面净空、笛卡尔线速度与 RNE 力矩预检（`--payload` 校验直锁圆柱包络；`--ft` 校验 `AI1500` 包络） | 否 |
 | `calib-sync --robot <r> [--ip <ip>] [--verify-only \| --export]` | 从控制器导出单机运动学标定（`--export`），或核验序列号、校验和与正运动学（`--verify-only`） | 是 |
@@ -207,3 +215,9 @@ pytest tests -v
 | `collect-static` / `collect-sweep` / `collect-dynamic` | 依次完成离线预检、控制器仿真预演（`sdk-sim`）、硬件状态核验与 `--confirm-real` 确认后执行裸法兰（`0kg`）`S` / `Q` / `D` 采集 | 是 |
 | `collect-payload --robot <r> --payload <1kg\|3kg> --regime all --confirm-real` | 结合 3D 圆柱碰撞包络、RNE 力矩预检、`sdk-sim` 与 `S1` 重力增量质量校验，执行 `250 Hz` 直锁负载 `S` / `Q` / `D` 采集 | 是 |
 | `collect-ft --robot xarm6 --payload <0kg\|1kg\|3kg> --regime all --confirm-real` | 结合 3D 负载碰撞包络预检与仿真预演，执行 `200 Hz` 六维力矩静态（24 姿态）与动态（`low`/`med`）采集 | 是 |
+
+### 追加静态小负载记录
+
+1. 在 `datasets_ft_static/<sensor>_<robot>/<YYYYMMDD_HHMMSS>/` 按首段的主机本地开始时间新建批次。更换设备、拆装、改变姿态或补偿后另建批次，重新采集空载。只归档实测数据。
+2. 每段保存一份原始 CSV，重复测量用序号区分。按[批次示例](datasets_ft_static/ai1500_xarm7/20261216_142506/session.json)依次填写开始时间、标称附加质量（g）和文件名。空载的 `baseline` 填 `null`，每段加载指定同批较早的空载文件。另写本批 `README.md` 并更新中英文数据目录，避免写入设备序列号、IP 和本机路径。
+3. 在仓库根目录运行 `python -m ufactory_dynamics_dataset.ft_static --write`，核对索引、统计和说明。再运行 `python -m ufactory_dynamics_dataset.ft_static --zip` 校验并生成 `dist/ufactory_ft_static.zip`。包内仅含独立数据说明、批次元数据、索引、统计和已登记的 CSV。

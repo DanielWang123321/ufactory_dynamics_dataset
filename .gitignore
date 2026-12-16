@@ -21,11 +21,11 @@ htmlcov/
 tmp/
 *.tmp
 
-# 采集暂存目录（通过数据质量校验后归档至 datasets/ 与 datasets_ft/）
+# 采集暂存目录
 runs_staging/
 runs_staging_ft/
 
-# 说明：calibrations/ 与通过 QA 的正式 datasets/、datasets_ft/ 均受 Git 版本控制。
+# calibrations/、datasets/、datasets_ft/ 和 datasets_ft_static/ 均受 Git 版本控制。
 # 仅用于开发的本地文件夹或文件
 /dev
 AGENTS.md

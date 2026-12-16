@@ -27,6 +27,7 @@ collect-payload = "ufactory_dynamics_dataset.cli:cli_collect_payload"
 collect-ft = "ufactory_dynamics_dataset.cli:cli_collect_ft"
 dataset-qa = "ufactory_dynamics_dataset.cli:cli_dataset_qa"
 dataset-index = "ufactory_dynamics_dataset.cli:cli_dataset_index"
+ft-static-index = "ufactory_dynamics_dataset.ft_static:main"
 
 [tool.setuptools.packages.find]
 include = ["ufactory_dynamics_dataset*"]

@@ -1,0 +1,49 @@
+{
+  "format": "ft_static",
+  "version": 1,
+  "sessions": [
+    {
+      "path": "ai1500_xarm7/20261216_142506",
+      "sensor": "AI1500",
+      "robot": "xArm 7",
+      "controller_firmware": "2.8.2",
+      "holds": [
+        {
+          "file": "ai1500_xarm7_0g_30s.csv",
+          "host_started_at": "2026-12-16T14:25:06.741379+08:00",
+          "nominal_mass_g": 0,
+          "baseline": null,
+          "sha256": "2293b6c2357ab1cc679a5180bb1ad2e67e35d268ee5ba5e27b6ab59bd36c619f",
+          "frames": 5947,
+          "first_timestamp_us": 1220985510154,
+          "last_timestamp_us": 1221015515147,
+          "span_s": 30.004993,
+          "mean_rate_hz": 198.167018,
+          "interval_us": {
+            "min": 4914,
+            "median": 5032.0,
+            "max": 7171
+          }
+        },
+        {
+          "file": "ai1500_xarm7_50g_30s.csv",
+          "host_started_at": "2026-12-16T14:27:05.132289+08:00",
+          "nominal_mass_g": 50,
+          "baseline": "ai1500_xarm7_0g_30s.csv",
+          "sha256": "47adbafd2258a76ab4176cd0faa50d7a4348d7fc4ca324849ff60c8090ef417d",
+          "frames": 5946,
+          "first_timestamp_us": 1221103902139,
+          "last_timestamp_us": 1221133904296,
+          "span_s": 30.002157,
+          "mean_rate_hz": 198.15242,
+          "interval_us": {
+            "min": 4920,
+            "median": 5032.0,
+            "max": 7163
+          },
+          "baseline_gap_s": 88.386992
+        }
+      ]
+    }
+  ]
+}
