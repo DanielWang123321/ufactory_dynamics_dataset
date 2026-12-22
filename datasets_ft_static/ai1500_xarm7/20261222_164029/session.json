@@ -1,0 +1,49 @@
+{
+  "sensor": "AI1500",
+  "robot": "xArm 7",
+  "controller_firmware": "2.8.2",
+  "holds": [
+    {
+      "file": "ai1500_xarm7_0g_start_30s.csv",
+      "host_started_at": "2026-12-22T16:40:29.052558+08:00",
+      "nominal_mass_g": 0,
+      "baseline": null
+    },
+    {
+      "file": "ai1500_xarm7_1g_30s.csv",
+      "host_started_at": "2026-12-22T16:42:03.354479+08:00",
+      "nominal_mass_g": 1,
+      "baseline": "ai1500_xarm7_0g_start_30s.csv"
+    },
+    {
+      "file": "ai1500_xarm7_5g_30s.csv",
+      "host_started_at": "2026-12-22T16:44:09.231773+08:00",
+      "nominal_mass_g": 5,
+      "baseline": "ai1500_xarm7_0g_start_30s.csv"
+    },
+    {
+      "file": "ai1500_xarm7_10g_30s.csv",
+      "host_started_at": "2026-12-22T16:46:22.156913+08:00",
+      "nominal_mass_g": 10,
+      "baseline": "ai1500_xarm7_0g_start_30s.csv"
+    },
+    {
+      "file": "ai1500_xarm7_20g_30s.csv",
+      "host_started_at": "2026-12-22T16:48:26.777544+08:00",
+      "nominal_mass_g": 20,
+      "baseline": "ai1500_xarm7_0g_start_30s.csv"
+    },
+    {
+      "file": "ai1500_xarm7_50g_30s.csv",
+      "host_started_at": "2026-12-22T16:50:26.102300+08:00",
+      "nominal_mass_g": 50,
+      "baseline": "ai1500_xarm7_0g_start_30s.csv"
+    },
+    {
+      "file": "ai1500_xarm7_0g_end_30s.csv",
+      "host_started_at": "2026-12-22T16:51:26.970243+08:00",
+      "nominal_mass_g": 0,
+      "baseline": null
+    }
+  ]
+}

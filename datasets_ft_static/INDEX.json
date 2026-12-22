@@ -44,6 +44,138 @@
           "baseline_gap_s": 88.386992
         }
       ]
+    },
+    {
+      "path": "ai1500_xarm7/20261222_164029",
+      "sensor": "AI1500",
+      "robot": "xArm 7",
+      "controller_firmware": "2.8.2",
+      "holds": [
+        {
+          "file": "ai1500_xarm7_0g_start_30s.csv",
+          "host_started_at": "2026-12-22T16:40:29.052558+08:00",
+          "nominal_mass_g": 0,
+          "baseline": null,
+          "sha256": "74a16f1e3488a2a13838a6c5b3eced84b3c456e2ddb967b6c9479ca32bbcedc0",
+          "frames": 5952,
+          "first_timestamp_us": 1747507819889,
+          "last_timestamp_us": 1747537820961,
+          "span_s": 30.001072,
+          "mean_rate_hz": 198.359579,
+          "interval_us": {
+            "min": 4906,
+            "median": 5028.0,
+            "max": 7182
+          }
+        },
+        {
+          "file": "ai1500_xarm7_1g_30s.csv",
+          "host_started_at": "2026-12-22T16:42:03.354479+08:00",
+          "nominal_mass_g": 1,
+          "baseline": "ai1500_xarm7_0g_start_30s.csv",
+          "sha256": "85f3fc9e48a682f0daf3e1649dc894833156e8216feff4168b116b6541402e75",
+          "frames": 5952,
+          "first_timestamp_us": 1747602119271,
+          "last_timestamp_us": 1747632124232,
+          "span_s": 30.004961,
+          "mean_rate_hz": 198.333869,
+          "interval_us": {
+            "min": 4924,
+            "median": 5029.0,
+            "max": 7158
+          },
+          "baseline_gap_s": 64.29831
+        },
+        {
+          "file": "ai1500_xarm7_5g_30s.csv",
+          "host_started_at": "2026-12-22T16:44:09.231773+08:00",
+          "nominal_mass_g": 5,
+          "baseline": "ai1500_xarm7_0g_start_30s.csv",
+          "sha256": "75e230cb7ca6835e8ed49032eab703fbfedf65a9859e2267483d75eb646595e8",
+          "frames": 5951,
+          "first_timestamp_us": 1747727995354,
+          "last_timestamp_us": 1747757999242,
+          "span_s": 30.003888,
+          "mean_rate_hz": 198.307633,
+          "interval_us": {
+            "min": 4922,
+            "median": 5029.0,
+            "max": 7155
+          },
+          "baseline_gap_s": 190.174393
+        },
+        {
+          "file": "ai1500_xarm7_10g_30s.csv",
+          "host_started_at": "2026-12-22T16:46:22.156913+08:00",
+          "nominal_mass_g": 10,
+          "baseline": "ai1500_xarm7_0g_start_30s.csv",
+          "sha256": "36bd06056d99903ab34c5da69bb512287fff58dc3967f31cdba882405eae70b3",
+          "frames": 5951,
+          "first_timestamp_us": 1747860919286,
+          "last_timestamp_us": 1747890919451,
+          "span_s": 30.000165,
+          "mean_rate_hz": 198.332243,
+          "interval_us": {
+            "min": 4917,
+            "median": 5029.0,
+            "max": 7161
+          },
+          "baseline_gap_s": 323.098325
+        },
+        {
+          "file": "ai1500_xarm7_20g_30s.csv",
+          "host_started_at": "2026-12-22T16:48:26.777544+08:00",
+          "nominal_mass_g": 20,
+          "baseline": "ai1500_xarm7_0g_start_30s.csv",
+          "sha256": "b8e979b54d0f4c42310f7b34c4d135dbd666a988e680ffff110509d04f4db4d0",
+          "frames": 5953,
+          "first_timestamp_us": 1747985541257,
+          "last_timestamp_us": 1748015544617,
+          "span_s": 30.00336,
+          "mean_rate_hz": 198.377782,
+          "interval_us": {
+            "min": 4913,
+            "median": 5027.0,
+            "max": 7134
+          },
+          "baseline_gap_s": 447.720296
+        },
+        {
+          "file": "ai1500_xarm7_50g_30s.csv",
+          "host_started_at": "2026-12-22T16:50:26.102300+08:00",
+          "nominal_mass_g": 50,
+          "baseline": "ai1500_xarm7_0g_start_30s.csv",
+          "sha256": "6448800e7f954f709f74ad6bc9de883ea41dce763498f3417bf2e30b55a78cff",
+          "frames": 5951,
+          "first_timestamp_us": 1748104864301,
+          "last_timestamp_us": 1748134869243,
+          "span_s": 30.004942,
+          "mean_rate_hz": 198.300667,
+          "interval_us": {
+            "min": 4914,
+            "median": 5029.0,
+            "max": 7155
+          },
+          "baseline_gap_s": 567.04334
+        },
+        {
+          "file": "ai1500_xarm7_0g_end_30s.csv",
+          "host_started_at": "2026-12-22T16:51:26.970243+08:00",
+          "nominal_mass_g": 0,
+          "baseline": null,
+          "sha256": "885c3929e25dd88ec28e10a41f969f8c955aa2ce55a22a9289444167e9054c5c",
+          "frames": 5951,
+          "first_timestamp_us": 1748165734608,
+          "last_timestamp_us": 1748195734617,
+          "span_s": 30.000009,
+          "mean_rate_hz": 198.333274,
+          "interval_us": {
+            "min": 4904,
+            "median": 5028.0,
+            "max": 7158
+          }
+        }
+      ]
     }
   ]
 }
